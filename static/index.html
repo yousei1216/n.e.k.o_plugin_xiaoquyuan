@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>小区员 v0.21</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='6' width='22' height='22' rx='3' fill='%2356b8ff'/%3E%3Crect x='9' y='10' width='6' height='4' fill='%23ffe08a'/%3E%3Crect x='17' y='10' width='6' height='4' fill='%23ffe08a'/%3E%3Crect x='9' y='16' width='6' height='4' fill='%23ffe08a'/%3E%3Crect x='17' y='16' width='6' height='4' fill='%23ffe08a'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(70% 55% at 50% 4%, #ffffff 0%, rgba(255,255,255,0) 62%), linear-gradient(180deg, #e9f4ff 0%, #dfe9ff 55%, #f5f9ff 100%);
+    color: #16203a; font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; overflow: hidden;
+  }
+  .hero { text-align: center; max-width: 680px; width: calc(100% - 40px); padding: 38px 36px 28px; background: linear-gradient(180deg, #ffffff, #f6fbff); border: 1.5px solid #cfe0f6; border-radius: 24px; box-shadow: 0 18px 44px rgba(30, 70, 140, .16); }
+  .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #e3f1ff; color: #1f6fd0; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
+  h1 { font-size: 44px; letter-spacing: 4px; font-weight: 900; background: linear-gradient(180deg, #56b8ff 0%, #2d7fe0 55%, #1c4c99 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .sub { margin-top: 12px; font-size: 15px; color: #43536f; line-height: 1.85; }
+  .keys { margin: 20px auto 0; display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; font-size: 13px; color: #2c3b57; }
+  .keys span { border: 1.5px solid #cfe0f6; border-radius: 999px; padding: 5px 14px; background: #ffffff; }
+  .keys b { color: #1f6fd0; }
+  .btns { margin-top: 26px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { font-size: 18px; font-weight: 800; letter-spacing: 3px; padding: 13px 48px; border-radius: 999px; cursor: pointer; border: 0; color: #ffffff; background: linear-gradient(135deg, #45c2ff, #1f7dff); box-shadow: 0 12px 26px rgba(31, 125, 255, .32); transition: transform .12s ease, filter .15s ease; }
+  .btn:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.05); }
+  .btn.sec { font-size: 14px; letter-spacing: 1px; padding: 13px 24px; background: #ffffff; color: #2c4a7a; border: 1.5px solid #cfe0f6; box-shadow: none; }
+  .foot { margin-top: 18px; font-size: 12px; color: #7b8aa6; }
+  #frame-wrap { display: none; position: fixed; inset: 0; background: #05070e; }
+  #frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+</style>
+</head>
+<body>
+  <div class="hero" id="hero">
+    <div class="badge">试玩版 v0.21</div>
+    <h1>小区员</h1>
+    <div class="sub">
+      硅基社会建好了平台、车、电梯和一切——除了最后 50 米。<br>
+      一单 120 块，在 12 层、48 户的小区里爬楼送货、挤电梯、躲猫、怼同行，<br>
+      努力活过下个月。偶尔还有猫娘计划的客人来串门。
+    </div>
+    <div class="keys">
+      <span><b>A D / ← →</b> 移动</span>
+      <span><b>W S / ↑ ↓</b> 上下楼 · 电梯里选层</span>
+      <span><b>Shift</b> 跑</span>
+      <span><b>空格</b> 行动</span>
+      <span><b>F</b> 打电话 · <b>E</b> 药剂</span>
+      <span><b>P</b> 暂停 · <b>M</b> 静音</span>
+      <span>手机 / 平板：底部触控按键</span>
+    </div>
+    <div class="btns">
+      <button class="btn" id="play">开始上班</button>
+      <button class="btn sec" id="pop">新标签全屏打开</button>
+    </div>
+    <div class="foot">游戏完全本地运行 · 存档保存在浏览器本地</div>
+  </div>
+  <div id="frame-wrap">
+    <iframe id="game-frame" title="小区员" allow="autoplay; fullscreen" allowfullscreen></iframe>
+  </div>
+  <script>
+    document.getElementById('play').addEventListener('click', () => {
+      document.getElementById('hero').style.display = 'none';
+      document.getElementById('frame-wrap').style.display = 'block';
+      const f = document.getElementById('game-frame');
+      f.src = 'game/index.html?_t=' + Date.now();
+      f.focus();
+    });
+    document.getElementById('pop').addEventListener('click', () => {
+      window.open('game/index.html', '_blank', 'noopener');
+    });
+  </script>
+</body>
+</html>

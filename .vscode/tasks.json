@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "N.E.K.O: check xiaoquyuan",
+      "type": "shell",
+      "command": "uv run neko-plugin check xiaoquyuan",
+      "options": { "cwd": "${config:nekoPlugin.repoRoot}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "N.E.K.O: sync xiaoquyuan",
+      "type": "shell",
+      "command": "uv run neko-plugin sync xiaoquyuan --clean",
+      "options": { "cwd": "${config:nekoPlugin.repoRoot}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "N.E.K.O: check -r xiaoquyuan",
+      "type": "shell",
+      "command": "uv run neko-plugin check -r xiaoquyuan",
+      "options": { "cwd": "${config:nekoPlugin.repoRoot}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "N.E.K.O: build xiaoquyuan",
+      "type": "shell",
+      "command": "uv run neko-plugin build xiaoquyuan",
+      "options": { "cwd": "${config:nekoPlugin.repoRoot}" },
+      "problemMatcher": []
+    }
+  ]
+}
