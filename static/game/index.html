@@ -194,7 +194,7 @@ const CONFIG = {
   run: { speedMul: 1.55, staminaPerSec: 3 },
 
   // —— 猫：偶尔叼走你手上的外卖（当班差评来源之一）——
-  cat: { minT: 14, maxT: 24, spd: 78, catchDist: 20, shooDist: 56, giveUp: 3.0, life: 18, fleeSpd: 245 },   // v0.10：真猫出没——会溜出来、追着你手里外卖走；别在同一层停太久，靠近可按「行动」喝退
+  cat: { minT: 14, maxT: 24, spd: 78, catchDist: 20, shooDist: 56, giveUp: 8.0, life: 30, fleeSpd: 245 },   // v0.10：真猫出没——会溜出来、追着你手里外卖走；别在同一层停太久，靠近可按「行动」喝退
 
   // —— 硅基机器人（第 5 个月起，全场只有 1 台；平台通知：新机型已支持上楼）——
   robot: {
@@ -225,12 +225,18 @@ const CONFIG = {
     everyFromMonth: 8,      // 第 8 个月起每班必来（配合特别班）
     wait: 26,               // 她在走廊等你多少秒，错过就挥手走（不罚）
     talkDist: 46,           // 站到多近能按「行动」打招呼
+    walkSpd: 26,            // v0.22：她在走廊里闲逛的速度（偶尔来回走两步）
     firstAtT: [12, 48],     // 开局后第几秒出现（随机区间）
-    chestTime: 26,          // 悠怡的宝箱留多久
+    chestTime: 30,          // 悠怡的宝箱留多久
     chestDist: 34,          // 多近能开箱
-    chestCash: [120, 200],  // 宝箱：现金区间
-    chestTimeBonus: 8,      // 宝箱：本班之后新接的订单时限 +8 秒
+    chestCash: [300, 460],  // 宝箱：现金区间（v0.22：跑去找+开箱约等于 2~4 单，值回票价）
+    chestStaminaCash: 120,  // 宝箱：体力回满 + 这份现金
+    chestTimeBonus: 16,     // 宝箱「勇者徽章」：本班之后新接的订单时限 +16 秒
     carryBonus: 2,          // 小八：快递槽 / 外卖槽各 +2（本班有效）
+    carryPay: 8,            // 小八：本班经手的每单额外 +¥8 搬运费
+    wardCharges: 2,         // 库洛：本班前 2 次超时 / 差评作废
+    hotfixExtra: 0.25,      // 开发猫猫：把时限重置满格并再延长 25%
+    exoSpeed: 1.12,         // 博士：外骨骼——走路速度 +12%
   },
   // —— v0.20：7~12 月的月度新玩意（每月一件，给后半程添新鲜感）——
   locker: { fromMonth: 7, x: 575, zone: 28, maxPerShift: 2, payPct: 0.6 },   // 7 月：大堂智能快递柜（投柜代送，每单 6 折）
@@ -873,11 +879,11 @@ const SPECIAL_INFO = {
   open:   { name: '业主开放日', tag: '开放', desc: '业主们心情好：好评概率 ×1.5，好评打赏比例 +10%。' },
 };
 const CAMEO_EFF_DESC = {
-  hotfix: '救单：手上所有订单的时限重置满格',
-  chest: '寻宝：楼里某层藏了只宝箱，限时去开',
-  carry: '容量：本班快递槽 +2、外卖槽 +2',
-  ward: '豁免：本班第一次超时或差评作废',
-  exo: '减耗：本班爬楼耗体减半、重物不翻倍、跑步不耗体力',
+  hotfix: '救单：手上订单时限重置满格，再延长 25%',
+  chest: '寻宝：楼里某层藏了只宝箱，限时去开（大奖）',
+  carry: '容量：本班快递槽 +2、外卖槽 +2，且每单多 ¥8',
+  ward: '豁免：本班前 2 次超时或差评作废',
+  exo: '减耗：爬楼耗体减半、重物不翻倍、跑步不耗体、走得更快',
 };
 function cameoEffDesc(k) { return CAMEO_EFF_DESC[k] || ''; }
 const CAMEO_KEY = 'xqy_cameo_v1';
@@ -997,7 +1003,7 @@ function freshState(no) {
     // —— v0.9：代购单 / 今日目标 / 月度新规 / 通讯录图鉴 ——
     errand: null, errandLeft: 0, errandT: 0, rule: null, usedRules: [], goalIdx: 1,
     dirOpen: false, dirSel: null, achOpen: false, achPending: [],
-    cameo: null, chest: null, cameoCarry: 0, ward: false, exo: false, cameoOpen: false, cameoAt: 0, cameoPrimed: false,
+    cameo: null, chest: null, cameoCarry: 0, ward: 0, exo: false, cameoOpen: false, cameoAt: 0, cameoPrimed: false,
     lockUses: 0, special: null, specialShift: 0, rivalMonth: 0, monthDelivered: 0, leaderWin: false, leaderPay: 0,
     monthIncome: 0, monthElevRides: 0, monthClimbed: 0, monthOvertime: 0, monthTruckHit: false,
     monthMealCost: 0, monthMealCounts: [0, 0, 0], mealIdx: 0, rushSeen: '',
@@ -1170,7 +1176,7 @@ function startShift() {
   }
 
   // v0.19：猫娘计划彩蛋——每班掷骰决定来不来；第 1 月第 1 班不刷（免得抢教程），第 8 月起每班必来
-  G.cameo = null; G.chest = null; G.cameoCarry = 0; G.ward = false; G.exo = false; G.cameoPrimed = false; G.cameoAt = 0;
+  G.cameo = null; G.chest = null; G.cameoCarry = 0; G.ward = 0; G.exo = false; G.cameoPrimed = false; G.cameoAt = 0;
   if (!(G.month === 1 && G.shift === 1) && (G.month >= CONFIG.cameo.everyFromMonth || Math.random() < CONFIG.cameo.chance)) {
     G.cameoPrimed = true;
     G.cameoAt = CONFIG.shiftTime - rand(CONFIG.cameo.firstAtT[0], CONFIG.cameo.firstAtT[1]);
@@ -1212,7 +1218,7 @@ function endShift() {
   G.rivals = [];
   G.toasts = []; G.bubble = null; G.cartBubble = null; G.hint = ''; G.floats = []; G.flash = 0; G.review = null; G.cat = null;
   G.combo = 0; G.errand = null; G.call = null;
-  G.cameo = null; G.chest = null; G.cameoCarry = 0; G.ward = false; G.exo = false; G.cameoPrimed = false;
+  G.cameo = null; G.chest = null; G.cameoCarry = 0; G.ward = 0; G.exo = false; G.cameoPrimed = false;
   G.ambient = []; G.buffs = { elevFastT: 0, catSafeT: 0, robotFreezeT: 0, humanT: 0, extraT: 0 };
   G.screen = 'shiftEnd';
   G.quitArm = 0;
@@ -1418,6 +1424,7 @@ function finishOrder(idx, how, fx) {
   const dx = o.doorX != null ? o.doorX : DOOR_X;
   const ax = (o.kind === 'food' && o.mode === 'hand') ? G.player.x : dx;   // 当面交：飘字跟着本人走
   let pay = o.pay;
+  if (G.cameoCarry) pay += CONFIG.cameo.carryPay;          // v0.22：小八的搬运费
   if (ruleIs('smile')) pay = Math.max(10, pay - 6);
   if (ruleIs('subsidy')) pay += 10;
   if (ruleIs('heavy_sub') && o.heavy) pay += 40;
@@ -1523,8 +1530,8 @@ function applyUnitFx(o, f, ax) {
 // 差评：只来自「超时」和「外卖被猫叼走」→ 扣这单的 50%，每班最多 2 个（满了后面的只当白干，不再扣钱）
 function addBadReview(key, o, f) {
   const R = CONFIG.review;
-  if (G.ward) {                                                    // v0.19：库洛的豁免——这一次差评作废（不扣钱、不记差评）
-    G.ward = false;
+  if (G.ward > 0) {                                                // v0.19/0.22：库洛的豁免——这一次差评作废（不扣钱、不记差评）
+    G.ward -= 1;
     floatText(G.player.x, (G.player.state === 'walk' ? G.player.y : floorY(f)) - 46, '霉运已转移', '#c9a0ff');
     Snd.ding();
     return 'waived';
@@ -1706,7 +1713,7 @@ function hereNeeds(f) {
   if (e.npcs.some(p => p.dest === f)) return true;
   if (e.kidLit.includes(f)) return true;
   if (boardSeats() > 0 && e.calls.some(c => c.floor === f)) return true;
-  if (e.pendingCall && e.pendingCall.floor === f && canTakePlayer()) return true;
+  if (e.pendingCall && e.pendingCall.floor === f && G.player.state !== 'elev' && canTakePlayer()) return true;   // v0.22：玩家已经在梯里，自己的旧呼叫不再让电梯停
   if (G.player.state === 'elev' && e.pty === f) return true;
   return false;
 }
@@ -1715,7 +1722,7 @@ function collectRequests() {
   const e = G.elev, inside = G.player.state === 'elev';
   const out = [];
   if (boardSeats() > 0) e.calls.forEach(c => out.push(c.floor));
-  if (e.pendingCall && canTakePlayer()) out.push(e.pendingCall.floor);
+  if (e.pendingCall && G.player.state !== 'elev' && canTakePlayer()) out.push(e.pendingCall.floor);
   e.npcs.forEach(p => out.push(p.dest));
   e.kidLit.forEach(x => out.push(x));
   if (inside && e.pty != null) out.push(e.pty);
@@ -1890,7 +1897,10 @@ function openDoors(f, silent) {
     const left = e.calls.filter(c => c.floor === f && c.kind === 'rival');
     left.forEach(c => { const r = rivalById(c.rider); if (r && r.state === 'waitCall' && r.floor === f) rivalGoStairs(r); });
   }
-  if (e.pendingCall && e.pendingCall.floor === f && canTakePlayer()) { e.pendingCall = null; e.hold = true; e.holdT = 8; }
+  if (e.pendingCall && e.pendingCall.floor === f) {         // v0.22：到站就清掉；只有玩家还在楼里等时才多开一会儿门，避免载着人卡住 8 秒
+    e.pendingCall = null;
+    if (!inside && canTakePlayer()) { e.hold = true; e.holdT = 8; }
+  }
   if (inside && e.pty === f) { e.pty = null; e.hold = true; }
   if (inside && e.pty == null) e.hold = true;   // 玩家在轿厢里还没选楼层：门先别关
   dwellAfterBoard(f);
@@ -1917,7 +1927,7 @@ function navHeld(d, dt) {
 function enterElevator() {
   const e = G.elev, p = G.player;
   p.state = 'elev'; p.floor = e.floor; p.x = CX; p.y = e.y;
-  e.pty = null; e.hold = true; e.holdT = 999; e.graceT = 0;
+  e.pty = null; e.hold = true; e.holdT = 999; e.graceT = 0; e.pendingCall = null;   // v0.22：人已进梯，自己的旧呼叫作废
   G.monthElevRides += 1;
   if (ruleIs('elev_ad')) { G.money = r1(G.money - 1); G.stats.deducted = r1(G.stats.deducted + 1); }
   navDir = 0;
@@ -2407,6 +2417,8 @@ function catThreatNear() {
   const p = G.player, k = G.cat;
   return !!(k && k.state === 'stalk' && p.state === 'walk' && p.floor === k.floor && Math.abs(k.x - p.x) <= CONFIG.cat.shooDist);
 }
+const HINT_CALL = 'CALL_F';                              // v0.22：失联单的「按 F 打电话」提示（currentHintLabel 里翻译成长句）
+function hasCallOrder() { return G.orders.some(o => o.kind === 'food' && o.mode === 'call' && o.cust && o.cust.hidden); }
 function computeHint() {
   const p = G.player, e = G.elev, f = p.floor;
   if (p.state !== 'walk') return '';
@@ -2417,7 +2429,8 @@ function computeHint() {
     if (e.state === 'open' && e.floor === f) return !canTakePlayer() ? '电梯满了' : '进入电梯';
     if (e.state === 'idle' && e.floor === f) return !canTakePlayer() ? '电梯满了' : '进入电梯';
     if (e.floor === f) return '等电梯…';
-    return e.pendingCall ? '已呼叫电梯' : '呼叫电梯';
+    if (e.pendingCall && e.pendingCall.floor === f) return '已呼叫 · 等电梯来';
+    return e.pendingCall ? '改呼电梯到本层' : '呼叫电梯';
   }
   if (f === 0 && G.pancakeOn && pancakeZone(p.x)) return '买煎饼果子 ' + fmtY(pancakeCost()) + ' · 回' + pancakeGain() + ' 体力';
   if (f === 0 && Math.abs(p.x - BENCH_X) <= BENCH_ZONE) return '坐下歇会儿';
@@ -2436,6 +2449,7 @@ function computeHint() {
     if (cameoNear()) return '和' + CAMEO_MAP[G.cameo.key].name + '打个招呼';
     if (chestNear()) return '打开宝箱';
   }
+  if (hasCallOrder()) return HINT_CALL;                  // 手上还有失联单：空闲时优先提示打电话（比楼梯提示更醒目）
   if (Math.abs(p.x - landing(f)) <= 40) {
     if (f === 0) return '爬楼梯上楼';
     if (f >= CONFIG.floors) return '下楼';
@@ -2457,9 +2471,10 @@ function doAction() {
       if (!canTakePlayer()) { floatText(p.x, p.y - 52, '电梯满了（' + e.npcs.length + '/' + CONFIG.elevCapacity + '）', '#ffb0a0'); Snd.tick(); return; }
       enterElevator(); return;
     }
-    if (!e.pendingCall && !(e.state !== 'idle' && e.floor === f)) {
+    if (!(e.state !== 'idle' && e.floor === f)) {           // v0.22：在别的楼层再按可以「改呼」到本层（原来只认第一次）
+      const had = e.pendingCall;
       e.pendingCall = { floor: f }; Snd.callBeep();
-      floatText(p.x, p.y - 52, '已呼叫', '#9fd8ff');
+      floatText(p.x, p.y - 52, had && had.floor !== f ? '改呼到本层' : '已呼叫', '#9fd8ff');
     }
     return;
   }
@@ -2527,7 +2542,7 @@ function updatePlayer(dt) {
   const minX = p.floor === 0 ? 26 : 274, maxX = 688;
   if (ax !== 0) {
     const sprint = !!input.run && G.stamina > 0.01;    // 按住 Shift / 「跑」：更快，但费体力，而且跑着撞机器人算事故
-    const sp = CONFIG.walkSpeed * (sprint ? CONFIG.run.speedMul : 1) * walkMulMeta();
+    const sp = CONFIG.walkSpeed * (sprint ? CONFIG.run.speedMul : 1) * walkMulMeta() * (G.exo ? CONFIG.cameo.exoSpeed : 1);
     if (sprint && !G.exo) G.stamina = Math.max(0, G.stamina - CONFIG.run.staminaPerSec * runDrainMul() * dt);
     p.facing = ax;                                  // 朝向跟按键走；停下时保留最后方向
     p.x = clamp(p.x + ax * sp * dt, minX, maxX);
@@ -2699,11 +2714,9 @@ function robotNearest() {
     if (r.kind !== 'robot' || r.state === 'spawn' || r.state === 'inElev' || !r.kind) continue;
     const climbing = r.state === 'climb' && r.climb;
     let cand = null;
+    // v0.22：警报只认「同一层走廊」或「同一段楼梯」——不在同一层、或只是差一层，都不再报警
     if (p.state === 'walk') {
-      if (climbing) {
-        const f = (r.climb.from + r.climb.to) / 2, df = Math.abs(f - p.floor);
-        if (df <= R.alarmFloors) cand = { r, dist: 60 + df * 110, dir: f > p.floor ? 1 : -1, up: r.climb.to > r.climb.from, stairs: true };
-      } else if (r.floor === p.floor) {
+      if (!climbing && r.floor === p.floor) {
         const dx = Math.abs(r.x - p.x);
         if (dx <= R.alarmDist) cand = { r, dist: dx, dir: r.x > p.x ? 1 : -1, stairs: false };
       }
@@ -2711,9 +2724,6 @@ function robotNearest() {
       if (climbing && Math.min(r.climb.from, r.climb.to) === Math.min(p.climb.from, p.climb.to)) {
         const dx = Math.abs(r.x - p.x);
         if (dx <= R.alarmDist) cand = { r, dist: dx, dir: r.x > p.x ? 1 : -1, up: r.climb.to > r.climb.from, stairs: true };
-      } else {
-        const rf = climbing ? (r.climb.from + r.climb.to) / 2 : r.floor, df = Math.abs(rf - p.floor);
-        if (df <= 1) cand = { r, dist: 80 + df * 100, dir: rf > p.floor ? 1 : -1, up: climbing ? r.climb.to > r.climb.from : false, stairs: true };
       }
     }
     if (cand && (!best || cand.dist < best.dist)) best = cand;
@@ -2832,7 +2842,7 @@ function chestNear() {
 function spawnCameo() {
   if (G.cameo || G.chest) return;
   const key = cameoUnseenKey(), C = CAMEO_MAP[key], fl = randInt(1, CONFIG.floors - 1);
-  G.cameo = { key, floor: fl, x: cameoSeamX(), t: 0, wait: CONFIG.cameo.wait, seed: randInt(0, 97) };
+  G.cameo = { key, floor: fl, x: cameoSeamX(), t: 0, wait: CONFIG.cameo.wait, seed: randInt(0, 97), dir: Math.random() < 0.5 ? -1 : 1, moving: false, modeT: rand(1.2, 2.8), anim: 0 };
   toast('【猫娘计划 · 偶遇】' + C.name + '出现在 ' + fl + ' 楼走廊！' + CONFIG.cameo.wait + ' 秒内去和她打招呼（靠近按「行动」）。', '彩蛋');
   Snd.ding();
 }
@@ -2840,6 +2850,19 @@ function updateCameo(dt) {
   if (G.cameoPrimed && !G.cameo && !G.chest && G.shiftT <= G.cameoAt) { G.cameoPrimed = false; spawnCameo(); }
   if (G.cameo) {
     const cm = G.cameo; cm.t += dt;
+    // v0.22：偶尔沿走廊来回走两步——站一会儿 ↔ 走一会儿，走到走廊两端就掉头
+    cm.modeT -= dt;
+    if (cm.modeT <= 0) {
+      cm.moving = !cm.moving;
+      cm.modeT = cm.moving ? rand(1.4, 2.6) : rand(2.2, 4.4);
+      if (cm.moving) { cm.dir = Math.random() < 0.5 ? -1 : 1; if (cm.x < 390) cm.dir = 1; else if (cm.x > 520) cm.dir = -1; }
+    }
+    if (cm.moving) {
+      const sp = CONFIG.cameo.walkSpd;
+      cm.x += cm.dir * sp * dt; cm.anim = (cm.anim || 0) + sp * dt;
+      if (cm.x >= 566) { cm.x = 566; cm.dir = -1; }
+      else if (cm.x <= 300) { cm.x = 300; cm.dir = 1; }
+    }
     if (cm.t >= cm.wait) {
       const C = CAMEO_MAP[cm.key];
       G.cameo = null;
@@ -2862,11 +2885,12 @@ function cameoTouch() {
   toast(first ? '【猫娘计划 · 相册 +1】' + C.name + '（' + C.role + '）：' + say : C.name + '：' + say, '彩蛋');
   floatText(p.x, y - 60, '✦ ' + C.name, C.color);
   if (C.eff === 'hotfix') {
-    let n = 0;
-    for (const o of G.orders) { const mx = o.tMax || 0; if (mx > 0 && o.tLeft < mx) { o.tLeft = mx; n++; } }
+    let n = 0; const ex = CONFIG.cameo.hotfixExtra;
+    for (const o of G.orders) { const mx = o.tMax || 0; const t = Math.round(mx * (1 + ex)); if (mx > 0 && o.tLeft < t) { o.tLeft = t; n++; } }
+    if (G.errand && G.errand.state === 'carry') { const t2 = Math.round((G.errand.tMax || CONFIG.errand.deadline) * (1 + ex)); if (G.errand.tLeft < t2) G.errand.tLeft = t2; }
     if (n > 0) {
-      toast('开发猫猫 pull 了一下你的订单：手上 ' + n + ' 单的时限全部重置满格。「这个 bug 我帮你修了，不用谢。」', '彩蛋');
-      floatText(p.x, y - 50, '时限已回滚 ×' + n, C.color); Snd.reviewGood();
+      toast('开发猫猫 pull 了一下你的订单：手上 ' + n + ' 单的时限重置满格、再延长 ' + Math.round(ex * 100) + '%。「这个 bug 我帮你修了，不用谢。」', '彩蛋');
+      floatText(p.x, y - 50, '时限回滚 +' + Math.round(ex * 100) + '% ×' + n, C.color); Snd.reviewGood();
     } else {
       G.buffs.extraT += CONFIG.cameo.chestTimeBonus;
       toast('开发猫猫看了看你空空的双手：「没单可修……那我给后面的单打个补丁。」本班新接的订单时限 +' + CONFIG.cameo.chestTimeBonus + ' 秒。', '彩蛋');
@@ -2879,15 +2903,15 @@ function cameoTouch() {
     Snd.ding();
   } else if (C.eff === 'carry') {
     G.cameoCarry = CONFIG.cameo.carryBonus;
-    toast('小八伸出八只手：本班快递槽 +' + G.cameoCarry + '、外卖槽 +' + G.cameoCarry + '（' + G.carryMax + '+' + CONFIG.maxFood + ' → ' + expressCap() + '+' + foodCap() + '）——「多拎两件！」', '彩蛋');
+    toast('小八伸出八只手：本班快递槽 +' + G.cameoCarry + '、外卖槽 +' + G.cameoCarry + '（' + G.carryMax + '+' + CONFIG.maxFood + ' → ' + expressCap() + '+' + foodCap() + '），经她手的每单还多 ¥' + CONFIG.cameo.carryPay + ' 搬运费——「多拎两件！」', '彩蛋');
     Snd.pickup();
   } else if (C.eff === 'ward') {
-    G.ward = true;
-    toast('库洛在你工牌上画了个圈：本班第一次超时或差评直接作废——不扣钱、不记差评、连击不断。', '彩蛋');
+    G.ward = CONFIG.cameo.wardCharges;
+    toast('库洛在你工牌上画了 ' + G.ward + ' 个圈：本班前 ' + G.ward + ' 次超时或差评直接作废——不扣钱、不记差评、连击不断。', '彩蛋');
     Snd.tone ? Snd.tone(520, 0.18, 'sine', 0.1, 0, 700) : Snd.ding();
   } else if (C.eff === 'exo') {
     G.exo = true;
-    toast('博士给你套上外骨骼试用装：本班爬楼耗体减半、重物不再翻倍、跑步不耗体力。「数据记得回传。」', '彩蛋');
+    toast('博士给你套上外骨骼试用装：本班爬楼耗体减半、重物不再翻倍、跑步不耗体，走路还快 ' + Math.round((CONFIG.cameo.exoSpeed - 1) * 100) + '%。「数据记得回传。」', '彩蛋');
     Snd.pickup();
   }
   checkAch();
@@ -2909,8 +2933,9 @@ function openChest() {
     floatText(p.x, y - 54, '+¥' + amt, COL.gold); Snd.coin();
   } else if (r < 0.72) {
     G.stamina = staminaCap();
-    toast('宝箱里是一瓶冰镇体力药剂，一口气灌了下去——体力回满！', '彩蛋');
-    floatText(p.x, y - 54, '体力回满', COL.green); Snd.potion();
+    const amt = cfg.chestStaminaCash; addIncome(amt); G.shiftStats.tips = r1((G.shiftStats.tips || 0) + amt);
+    toast('宝箱里是一瓶冰镇体力药剂 + 一小袋金币：体力回满，还摸出 ¥' + amt + '！', '彩蛋');
+    floatText(p.x, y - 54, '体力回满 · +¥' + amt, COL.green); Snd.potion();
   } else {
     G.buffs.extraT += cfg.chestTimeBonus;
     toast('宝箱里是一枚勇者徽章：本班之后新接的订单时限 +' + cfg.chestTimeBonus + ' 秒。', '彩蛋');
@@ -3172,7 +3197,9 @@ function updateCat(dt) {
     if (k.state === 'stalk') {
       const onFloor = p.state === 'walk' && p.floor === k.floor;
       if (onFloor) k.away = 0; else k.away += dt;
-      if (k.away > K.giveUp || k.t > K.life) { G.cat = null; return; }    // 你换了层，它等不到就走了
+      if (k.away > K.giveUp || k.t > K.life) {          // v0.22：等不到你就扭头溜回楼梯间（不再原地凭空消失）
+        k.state = 'flee'; k.has = false; k.t = 0; k.dir = k.x >= 440 ? 1 : -1; return;
+      }
       if (!onFloor) return;
       const dx = p.x - k.x, adx = Math.abs(dx);
       k.dir = dx > 0 ? 1 : -1;
@@ -3212,9 +3239,9 @@ function updatePlay(dt) {
     if (o.tLeft <= 0) {
       G.orders.splice(i, 1);
       cleanOrderSideEffects(o);
-      if (G.ward) {                                // v0.19：库洛的豁免——这次超时作废（不扣款、不记差评、连击保留）
-        G.ward = false;
-        toast('库洛打了个响指：这次超时她替你收下了——不扣款、不记差评，连击保留。', '彩蛋');
+      if (G.ward > 0) {                            // v0.19/0.22：库洛的豁免——这次超时作废（不扣款、不记差评、连击保留）
+        G.ward -= 1;
+        toast('库洛打了个响指：这次超时她替你收下了——不扣款、不记差评，连击保留。' + (G.ward > 0 ? '（还剩 ' + G.ward + ' 次）' : ''), '彩蛋');
         floatText(G.player.x, G.player.y - 46, '霉运已转移', '#c9a0ff');
         Snd.ding();
         continue;
@@ -3456,7 +3483,9 @@ function buildBackground() {
   drawBackdrop(c);
   drawGroundStatic(c);
   for (let f = 1; f <= CONFIG.floors; f++) drawFloorStatic(c, f);   // 自下而上，楼板压住下一层墙顶
-  drawStairwell(c);
+  drawStairwell(c);            // 墙 + 窗
+  drawStairRail(c);            // 扶手和立柱（v0.22：挪到台阶和人物后面，不再挡人）
+  drawStairSteps(c);           // 楼梯台阶
   drawShaftStatic(c);
   drawRoofStatic(c);
   drawBuildingEdges(c);
@@ -3798,6 +3827,11 @@ function drawStairwell(c) {
     const wx = even ? (X1 - 5 - 12) : (X0 + 5);
     drawNightWindow(c, wx, yTop + 11, 12, 16);
   }
+  c.fillStyle = 'rgba(60,45,25,0.32)'; c.fillRect(X0, FLOOR_TOP, 1.6, GROUND_Y - FLOOR_TOP);   // 和走廊的分界
+}
+// 楼梯台阶（v0.22：从 drawStairwell 拆出来——先画墙→扶手→台阶，人物永远在最上面）
+function drawStairSteps(c) {
+  const X0 = COR_X1, X1 = 694;
   // —— 梯段（实心）+ 转角平台 ——
   c.save(); c.lineJoin = 'round'; c.lineCap = 'butt';
   const TH = 6.5;                                                              // 梯段厚度
@@ -3825,9 +3859,8 @@ function drawStairwell(c) {
     c.fillStyle = '#F6E6C4'; c.fillRect(platX + 1.6, py0 + 1.3, platW - 3.2, 1.2);
   }
   c.restore();
-  c.fillStyle = 'rgba(60,45,25,0.32)'; c.fillRect(X0, FLOOR_TOP, 1.6, GROUND_Y - FLOOR_TOP);   // 和走廊的分界
 }
-// 楼梯扶手（动态，画在所有角色之后）：#6FB0A5 斜扶手 + 立柱，带深色细描边
+// 楼梯扶手（v0.22：改成静态层，画在台阶与所有角色之前）：#6FB0A5 斜扶手 + 立柱，带深色细描边
 function drawStairRail(c) {
   c.save(); c.lineCap = 'round';
   for (let f = 0; f < CONFIG.floors; f++) {
@@ -3969,12 +4002,33 @@ function drawPlayer(c, p, t, sc, noShadow) {
   // 画布左上角和 hero_idle 相同位置（底边多出 10px 是后脚还蹬在低一级）；上楼 hero_climb_1/2 每上一级换一张，
   // 下楼 hero_walk_1/hero_walk_3 每下一级换一张，不插站立图；人不再上下弹跳（见 updatePlayer）。没图就退回旧画法。
   const climbC = (p.state === 'climb' && p.climb && art('hero_climb_1') && art('hero_climb_2')) ? p.climb : null;
-  let frameName, frame, stride = false, climbArt = false;
+  let frameName, frame, stride = false, climbArt = false, climbDraw = null;
   if (climbC) {
     climbArt = true;
-    const idx = Math.floor(Math.min(0.9999, climbC.t / climbC.dur) * stairStepsOf(climbC.from, climbC.to));
-    frameName = climbC.to > climbC.from ? (idx % 2 === 0 ? 'hero_climb_1' : 'hero_climb_2') : (idx % 2 === 0 ? 'hero_walk_1' : 'hero_walk_3');
-    frame = art(frameName) || im0;
+    const up = climbC.to > climbC.from;
+    const im1 = art('hero_climb_1'), im2 = art('hero_climb_2');
+    const big = (im1.naturalWidth >= 129 && im1.naturalHeight >= 159);     // v0.22：130×160 大动作版（显示 65×80，对齐点 32.5,65）
+    if (big) {
+      const yStart = floorY(climbC.from), yEnd = floorY(climbC.to), Dtot = Math.abs(yEnd - yStart);
+      const D = clamp(Math.abs(p.y - yStart), 0, Dtot);                    // 已经走过的显示高度（只读真实坐标，不改）
+      if (up) {
+        const i = Math.floor(D / 16), ph = D - i * 16;                    // 每升高 16px 走完一步：前 8px 用 1（迈上去），后 8px 用 2（站直抬腿）
+        frame = ph < 8 ? im1 : im2;
+        // 纵向：取这一步中点位置的那级台阶踏面，整步贴着它（两张图自带起伏，不再加弹跳）
+        const f0 = Math.min(climbC.from, climbC.to), n = stairStepsOf(climbC.from, climbC.to);
+        const yA = floorY(f0), rise = (floorY(f0 + 1) - yA) / n;
+        const ymid = yStart + (yEnd - yStart) * (Math.min(i * 16 + 8, Dtot) / Dtot);
+        const j = clamp(Math.round((ymid - yA) / rise), 0, n);
+        climbDraw = { frame, w: 65, h: 80, ax: 32.5, ay: 65, y: yA + j * rise };
+      } else {
+        const i = Math.floor(D / 8);                                      // 下楼：每下降 8px 换一张 hero_walk_1 / hero_walk_3
+        frame = (i % 2 === 0) ? art('hero_walk_1') : art('hero_walk_3');
+        climbDraw = { frame: frame || im0, w: 60, h: 60, ax: 30, ay: 60, y: p.y };
+      }
+    } else {
+      const idx = Math.floor(Math.min(0.9999, climbC.t / climbC.dur) * stairStepsOf(climbC.from, climbC.to));
+      frame = art(climbC.to > climbC.from ? (idx % 2 === 0 ? 'hero_climb_1' : 'hero_climb_2') : (idx % 2 === 0 ? 'hero_walk_1' : 'hero_walk_3')) || im0;
+    }
   } else {
     frameName = heroFrameName(p, t, moving, sprinting, wa.dist);
     frame = art(frameName) || (sprinting ? (art('hero_run') || im0) : im0);
@@ -3987,7 +4041,7 @@ function drawPlayer(c, p, t, sc, noShadow) {
   if (p._esc < tgtE) p._esc = Math.min(tgtE, p._esc + stpE); else if (p._esc > tgtE) p._esc = Math.max(tgtE, p._esc - stpE);
   sc = sc * p._esc;
   c.save();
-  c.translate(x, y);
+  c.translate(x, climbDraw ? climbDraw.y : y);                         // 爬楼大动作版：对齐点贴着台阶踏面（横坐标跟着 p.x 连续走）
   if (p.state === 'sit') c.translate(0, -benchSeatDy());               // 坐着：底边对齐长椅坐面，不是地面
   if (moving && !sprinting) c.translate(0, stride ? 2 : 0);            // 走路：迈步帧低 2px、站立帧高（跑步图自带起伏，不再加）
   const sy = (p.state === 'walk' && !moving) ? 1 + 0.02 * breatheK(t, 0) : 1;   // 站着不动：呼吸（以脚底为基准）
@@ -4025,7 +4079,8 @@ function drawPlayer(c, p, t, sc, noShadow) {
       c.fillStyle = '#ff8a4c'; rr(c, -21, py - 4, 15, 6, 2); c.fill();
     }
   }
-  if (climbArt) c.drawImage(frame, -30, -60, 60, 70);                  // 对齐线在 y（当前台阶踏面）
+  if (climbDraw) c.drawImage(climbDraw.frame, -climbDraw.ax, -climbDraw.ay, climbDraw.w, climbDraw.h);   // v0.22 新爬楼帧
+  else if (climbArt) c.drawImage(frame, -30, -60, 60, 70);             // 旧版 120×140 爬楼帧（兼容）
   else c.drawImage(frame, -30, -60, 60, 60);
   c.restore();
 
@@ -4450,6 +4505,23 @@ function drawRobot(c, r, t) {
 // v0.18（2j）：rival_express_walk1/2、rival_food_walk1/2 两张迈步图 —— 平地上每走 12 像素换一张，楼梯上每一级换一张，
 // 中间不插站立图；停下 / 等电梯 / 等门 / 送货时换回站立图。迈步图自带起伏：不再做左右倾斜和上下起伏（只保留站立呼吸）。
 // 图没加载成功就退回旧画法（单张站立图 + 代码起伏摇摆 + 色块）。
+// v0.22：同行背后的货 = 实际还背着的单数（r.stops 里还没送掉的）；没货就空手走
+function drawRivalCargo(c, r) {
+  const n = r.stops ? r.stops.length : 0;
+  if (n <= 0) return;
+  const im = art(r.kind === 'food' ? 'item_bag' : 'item_parcel');
+  if (im) {
+    const gS = n >= 4 ? 16 : 20, gStep = n >= 4 ? 10 : 12;
+    for (let i = 0; i < n; i++) { const bot = -6 - i * gStep; c.drawImage(im, -19 - gS / 2, bot - gS, gS, gS); }
+    if (r.elite && n > 0) { c.fillStyle = '#ffd45a'; rr(c, -19 - 9, -6 - (n - 1) * gStep - (n >= 4 ? 16 : 20) - 3, 18, 3, 1.5); c.fill(); }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const off = (i % 2) * 2;
+      if (r.kind === 'food') { c.fillStyle = '#ffd166'; rr(c, -25 + off, -22 - i * 11, 11, 13, 3); c.fill(); c.strokeStyle = 'rgba(150,90,10,0.6)'; c.lineWidth = 1; rr(c, -25 + off, -22 - i * 11, 11, 13, 3); c.stroke(); }
+      else { c.fillStyle = '#c98a4a'; rr(c, -25 + off, -20 - i * 11, 10, 12, 2); c.fill(); c.fillStyle = 'rgba(255,236,200,0.7)'; c.fillRect(-21 + off, -20 - i * 11, 2, 12); }
+    }
+  }
+}
 function drawRival(c, r, t) {
   if (r.state === 'spawn' || r.state === 'inElev') return;
   if (r.kind === 'robot') { drawRobot(c, r, t); return; }
@@ -4474,8 +4546,7 @@ function drawRival(c, r, t) {
       if (!walking) c.scale(1, 1 + 0.02 * breatheK(t, ((Math.abs(r.id || 0) * 0.31) + 0.4) % 1));   // 站立呼吸（以脚底为基准）
       c.scale(r.facing, 1);
       // 背后的货箱 / 外卖袋：先画货再画人（单件，和原来一致）
-      if (r.kind === 'food') { c.fillStyle = '#ffd166'; rr(c, -25, -30, 11, 15, 3); c.fill(); c.strokeStyle = 'rgba(150,90,10,0.6)'; c.lineWidth = 1; rr(c, -25, -30, 11, 15, 3); c.stroke(); }
-      else { c.fillStyle = '#c98a4a'; rr(c, -25, -27, 10, 13, 2); c.fill(); c.fillStyle = 'rgba(255,236,200,0.7)'; c.fillRect(-21, -27, 2, 13); }
+      drawRivalCargo(c, r);                                  // v0.22：按实际还背着的单数画箱子（0 单就不画）
       c.drawImage(frame, -25, -55, 50, 55);                    // 100×110 → 50×55，脚底贴画布底边
     } else {
       // 旧画法（迈步图没加载成功时）：单张站立图 + 起伏 3px + 以脚底为轴左右摇 ±4°
@@ -4486,8 +4557,7 @@ function drawRival(c, r, t) {
       if (!walking) c.scale(1, 1 + 0.02 * breatheK(t, ((Math.abs(r.id || 0) * 0.31) + 0.4) % 1));
       c.scale(r.facing, 1);
       c.rotate(sway);
-      if (r.kind === 'food') { c.fillStyle = '#ffd166'; rr(c, -25, -30, 11, 15, 3); c.fill(); c.strokeStyle = 'rgba(150,90,10,0.6)'; c.lineWidth = 1; rr(c, -25, -30, 11, 15, 3); c.stroke(); }
-      else { c.fillStyle = '#c98a4a'; rr(c, -25, -27, 10, 13, 2); c.fill(); c.fillStyle = 'rgba(255,236,200,0.7)'; c.fillRect(-21, -27, 2, 13); }
+      drawRivalCargo(c, r);                                  // v0.22：按实际还背着的单数画箱子（0 单就不画）
       c.drawImage(im, -25, -55, 50, 55);
     }
     c.restore();
@@ -4608,6 +4678,7 @@ function currentHintLabel() {
   if (p.state === 'sit') return key + ' / 移动 · 起身';
   if (p.state === 'climb') return '';
   if (!G.hint) return '';
+  if (G.hint === HINT_CALL) return TOUCH ? '点底部「电话」键 拨打顾客电话！' : '按 F 拨打顾客电话！（失联单）';
   return key + ' · ' + G.hint;
 }
 // v0.15：大堂「大堂」标牌的位置（字在 x 265..288、y 781..793）——气泡压到它就把气泡往上抬
@@ -4654,14 +4725,16 @@ function drawHintBubble(c) {
     // v0.15：大堂里的提示气泡（如「呼叫电梯」）别压住「大堂」标牌
     if (p.floor === 0 && p.state === 'walk') y = avoidLobbySign(x, y, w, h);
   }
-  c.fillStyle = 'rgba(8,12,26,0.9)';
+  const isCall = (G.hint === HINT_CALL);                 // v0.22：失联单提示用金色闪烁气泡，醒目一点
+  c.fillStyle = isCall ? 'rgba(64,38,6,0.95)' : 'rgba(8,12,26,0.9)';
   rr(c, x, y, w, h, 8); c.fill();
-  c.strokeStyle = 'rgba(120,160,255,0.55)'; c.lineWidth = 1; c.stroke();
+  c.strokeStyle = isCall ? 'rgba(255,208,80,' + (0.55 + 0.45 * Math.sin(G.t * 9)).toFixed(2) + ')' : 'rgba(120,160,255,0.55)';
+  c.lineWidth = isCall ? 1.6 : 1; c.stroke();
   c.beginPath();
   if (p.state === 'elev') { c.moveTo(x + 0.5, y + h / 2 - 5); c.lineTo(x + 0.5, y + h / 2 + 5); c.lineTo(x - 6, y + h / 2); }
   else { const tx = clamp(p.x, x + 12, x + w - 12); c.moveTo(tx - 5, y + h - 0.5); c.lineTo(tx + 5, y + h - 0.5); c.lineTo(tx, y + h + 6); }
   c.closePath(); c.fill();
-  txt(c, label, x + w / 2, y + 16, 12, '#dce8ff', 'center', '600');
+  txt(c, label, x + w / 2, y + 16, 12, isCall ? '#ffe28a' : '#dce8ff', 'center', isCall ? '800' : '600');
 }
 
 function drawTruckBubble(c) {
@@ -5017,30 +5090,36 @@ function drawCameo(c, t) {
   c.save();
   c.globalAlpha = a;
   const pulse = 0.5 + 0.5 * Math.sin(t * 5 + cm.seed);
-  const bob = Math.sin(t * 3 + cm.seed) * 1.2;
+  const bob = Math.sin(t * 3 + cm.seed) * 0.9;
   // 脚下的光环（呼吸）
-  const rg = c.createRadialGradient(cm.x, y - 10, 2, cm.x, y - 10, 34);
-  rg.addColorStop(0, 'rgba(255,226,150,' + (0.3 + 0.18 * pulse).toFixed(2) + ')');
+  const rg = c.createRadialGradient(cm.x, y - 5, 2, cm.x, y - 5, 26);
+  rg.addColorStop(0, 'rgba(255,226,150,' + (0.26 + 0.16 * pulse).toFixed(2) + ')');
   rg.addColorStop(1, 'rgba(255,226,150,0)');
-  c.fillStyle = rg; c.beginPath(); c.ellipse(cm.x, y - 10, 30, 40, 0, 0, 7); c.fill();
-  c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(cm.x, y + 1, 15, 3.6, 0, 0, 7); c.fill();
-  // 立绘：正面站姿，高 66px（主角 60）
-  const im = art('cameo_' + cm.key + '_front');
+  c.fillStyle = rg; c.beginPath(); c.ellipse(cm.x, y - 5, 24, 30, 0, 0, 7); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(cm.x, y + 1, 12, 3.1, 0, 0, 7); c.fill();
+  // v0.22：侧身立绘，高 52px（和住户一个量级，原 66 太大）；走路时 side / walk 两帧交替，每走 14px 换一张
+  const walking = !!cm.moving;
+  const stride = walking && (Math.floor((cm.anim || 0) / 14) % 2 === 0);
+  const im = art('cameo_' + cm.key + (stride ? '_walk' : '_side')) || art('cameo_' + cm.key + '_front');
   if (im) {
-    const h = 66, w = h * im.width / im.height;
-    c.drawImage(im, cm.x - w / 2, y - h + bob, w, h);
+    const h = 52, w = h * im.width / im.height;
+    const hop = walking ? (stride ? 1.6 : 0) : bob;
+    c.save(); c.translate(cm.x, y - hop);
+    c.scale(cm.dir < 0 ? -1 : 1, 1);
+    c.drawImage(im, -w / 2, -h, w, h);
+    c.restore();
   } else {
-    c.save(); c.translate(cm.x, y + bob);
-    c.fillStyle = C.color; rr(c, -9, -30, 18, 30, 8); c.fill();
-    c.fillStyle = '#ffe6d0'; c.beginPath(); c.arc(0, -37, 9, 0, 7); c.fill();
-    c.fillStyle = C.color; c.beginPath(); c.moveTo(-9, -42); c.lineTo(-7, -50); c.lineTo(-2, -44); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(9, -42); c.lineTo(7, -50); c.lineTo(2, -44); c.closePath(); c.fill();
+    c.save(); c.translate(cm.x, y + bob * (walking ? 0 : 1)); c.scale(cm.dir < 0 ? -1 : 1, 1);
+    c.fillStyle = C.color; rr(c, -8, -26, 16, 26, 7); c.fill();
+    c.fillStyle = '#ffe6d0'; c.beginPath(); c.arc(0, -32, 8, 0, 7); c.fill();
+    c.fillStyle = C.color; c.beginPath(); c.moveTo(-8, -36); c.lineTo(-6, -44); c.lineTo(-2, -39); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(8, -36); c.lineTo(6, -44); c.lineTo(2, -39); c.closePath(); c.fill();
     c.restore();
   }
   // 名字牌
   c.font = '800 11px ' + FONT_SANS;
   const nm = C.name, tw = c.measureText(nm).width + 18;
-  const bx = clamp(cm.x - tw / 2, 268, 600 - tw), by = y - 88 + bob;
+  const bx = clamp(cm.x - tw / 2, 268, 600 - tw), by = y - 72 + bob * 0.4;
   rr(c, bx, by, tw, 17, 8.5); c.fillStyle = 'rgba(16,12,32,0.92)'; c.fill();
   c.strokeStyle = C.color; c.lineWidth = 1.2; c.stroke();
   txt(c, nm, bx + tw / 2, by + 12.4, 11, C.color, 'center', '800');
@@ -5161,7 +5240,6 @@ function drawScene(c, t) {
   drawElevator(c, t);
   drawElevDisplay(c);
   if (G.player.state !== 'elev') drawPlayer(c, G.player, t);
-  drawStairRail(c);                                                     // v0.16：楼梯扶手画在人后面（墙窗→梯段→人→扶手）
   drawDoorTypeTag(c);
   drawRobotAlert(c);
   drawFloats(c);
@@ -5258,8 +5336,11 @@ function drawHUD(c) {
     c.fillStyle = band; c.fillRect(x, CY, CW, 14);                                       // 顶部色条
     c.restore();
     rr(c, x, CY, CW, CH, 6); c.strokeStyle = urgent ? '#d8402f' : 'rgba(110,88,55,0.45)'; c.lineWidth = 1; c.stroke();
-    // 面单小角标（保留玩法信息）：重=重物 / 找=要找到本人 / 拨=失联要打电话；有角标时色条文字往左让一点
-    const tag = o.vip ? 'V' : o.heavy ? '重' : (food ? (o.mode === 'hand' ? '找' : (o.mode === 'call' ? '拨' : '')) : '');
+    // v0.22：失联单（还没打电话找到人）→ 小票外圈金色闪烁 + 角标闪动，提醒按 F
+    const callWait = food && o.mode === 'call' && o.cust && o.cust.hidden;
+    if (callWait) { const pu = 0.5 + 0.5 * Math.sin(G.t * 9); rr(c, x - 1.4, CY - 1.4, CW + 2.8, CH + 2.8, 7); c.strokeStyle = 'rgba(255,206,64,' + (0.3 + 0.65 * pu).toFixed(2) + ')'; c.lineWidth = 1.8; c.stroke(); }
+    // 面单小角标（保留玩法信息）：重=重物 / 找=要找到本人 / F（触屏显示「拨」）=失联要打电话；有角标时色条文字往左让一点
+    const tag = o.vip ? 'V' : o.heavy ? '重' : (food ? (o.mode === 'hand' ? '找' : (o.mode === 'call' ? (TOUCH ? '拨' : 'F') : '')) : '');
     let nm = a ? a.name : (food ? '外卖' : '快递');
     const nmCx = x + CW / 2 - (tag ? 4.4 : 0), nmMax = CW - 5 - (tag ? 8 : 0);
     let nfs = 8.8; while (nfs > 6 && textW(c, nm, nfs, '800') > nmMax) nfs -= 0.4;
@@ -5274,8 +5355,8 @@ function drawHUD(c) {
     rr(c, x + 5, CY + 58.6, CW - 10, 3.6, 1.8); c.fillStyle = 'rgba(130,108,72,0.3)'; c.fill();
     if (frac > 0.02) { rr(c, x + 5, CY + 58.6, Math.max(2.6, (CW - 10) * frac), 3.6, 1.8); c.fillStyle = urgent ? '#e0392b' : (food ? '#ff9a3d' : '#35c8ff'); c.fill(); }
     if (tag) {
-      rr(c, x + CW - 12.5, CY + 2.6, 11.5, 11.5, 3.5); c.fillStyle = tag === '重' ? '#e05a1f' : tag === 'V' ? '#8a5a00' : '#2b4f9e'; c.fill();
-      txt(c, tag, x + CW - 6.75, CY + 11.2, 8.4, '#ffffff', 'center', '800');
+      rr(c, x + CW - 12.5, CY + 2.6, 11.5, 11.5, 3.5); c.fillStyle = tag === '重' ? '#e05a1f' : tag === 'V' ? '#8a5a00' : (callWait ? (Math.sin(G.t * 9) > 0 ? '#ffd23e' : '#c8901a') : '#2b4f9e'); c.fill();
+      txt(c, tag, x + CW - 6.75, CY + 11.2, 8.4, callWait ? '#3a2400' : '#ffffff', 'center', '800');
     }
     c.restore();
     c.restore();

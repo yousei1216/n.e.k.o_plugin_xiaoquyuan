@@ -1,6 +1,6 @@
 [project]
 name = "xiaoquyuan"
-version = "0.21.0"
+version = "0.22.0"
 description = "小区员 —— N.E.K.O 横版单屏时间管理生存小游戏插件"
 requires-python = ">=3.11"
 dependencies = []
