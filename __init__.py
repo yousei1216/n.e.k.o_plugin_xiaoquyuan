@@ -1,4 +1,4 @@
-"""小区员（N.E.K.O 插件 · v0.22 试玩版）
+"""小区员（N.E.K.O 插件 · v0.23 试玩版）
 
 自带完整 Canvas 小游戏的纯静态 HTML/JS 插件：
 游戏本体打包在 ``static/game/`` 下，由插件面板 ``/plugin/xiaoquyuan/ui/`` 直接伺服。
@@ -57,7 +57,7 @@ class XiaoquyuanPlugin(NekoPluginBase):
         game_entry = self._root / "static" / "game" / "index.html"
         return Ok({
             "game": "小区员",
-            "version": "0.22.0",
+            "version": "0.23.0",
             "ready": game_entry.is_file(),
             "ui": "/plugin/xiaoquyuan/ui/",
         })

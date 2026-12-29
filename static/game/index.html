@@ -12,34 +12,41 @@
   #stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;}
   #cv{display:block;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.06);touch-action:none;user-select:none;-webkit-user-select:none;}
   body.touch #stage{align-items:flex-start;padding-top:calc(6px + env(safe-area-inset-top));}
-  #pad{display:none;width:100%;padding:8px 10px calc(10px + env(safe-area-inset-bottom));gap:8px;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;}
-  body.touch #pad{display:flex;}
-  #pad .grp{display:flex;gap:8px;}
-  #pad .g1{flex:1.05;} #pad .g2{flex:1.05;} #pad .g3{flex:2.0;}
-  #pad button{flex:1;height:60px;border:none;border-radius:16px;background:rgba(44,58,104,.92);color:#e8f0ff;
-    font:700 20px/1 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-    box-shadow:0 3px 0 rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14);touch-action:none;}
-  #pad button.down{transform:translateY(2px);background:rgba(72,96,168,.96);box-shadow:0 1px 0 rgba(0,0,0,.4);}
-  #pad button.act{flex:1.25;height:68px;font-size:21px;background:linear-gradient(180deg,#45c2ff,#1f7dff);color:#04122a;font-weight:800;}
-  #pad button.sm{flex:.62;font-size:13px;line-height:1.25;}
   #rot{display:none;position:fixed;left:0;right:0;top:6px;z-index:9;text-align:center;font:700 12px/1.4 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#ffe0a8;text-shadow:0 1px 4px #000;pointer-events:none;}
-  /* v0.21 移动端：窄屏把按键分成两排（上排方向、下排动作），热区更大更好按 */
-  @media (max-width: 560px){
-    #pad{flex-wrap:wrap;row-gap:8px;}
-    #pad .g1, #pad .g2{flex:1 1 46%;}
-    #pad .g3{flex:1 1 100%;}
-    #pad button{height:54px;}
-    #pad button.act{height:60px;font-size:20px;}
-  }
-  /* 横屏手机：按键浮在屏幕底部（不再挤占画面高度），画面吃满 */
+  /* ===== v0.23 触控按键（圆形半透明，深蓝 + 亮蓝；只在上班时显示） ===== */
+  #pad{display:none;}
+  body.touch.padshow #pad{display:flex;width:100%;justify-content:space-between;align-items:flex-end;
+    padding:4px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+  #pad .pcol{display:flex;flex-direction:column;gap:10px;align-items:center;}
+  #pad .prow{display:flex;gap:10px;align-items:center;justify-content:center;}
+  #pad .pcol.r .prow{gap:8px;}
+  #pad button{appearance:none;-webkit-appearance:none;border:1.5px solid rgba(120,170,255,.5);border-radius:50%;
+    background:rgba(26,42,88,.56);color:#e8f0ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-weight:800;
+    display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;padding:0;margin:0;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.28);transition:transform .06s ease,background-color .06s ease;}
+  #pad button.on{background:rgba(96,170,255,.88);border-color:#cfe8ff;color:#fff;transform:scale(.94);}
+  #pad button.dim{opacity:.36;}
+  #pad .k-up,#pad .k-down{width:56px;height:56px;font-size:19px;background:rgba(26,42,88,.42);}
+  #pad .k-left,#pad .k-right{width:70px;height:70px;font-size:26px;}
+  #pad .k-potion,#pad .k-call{width:56px;height:56px;font-size:14px;}
+  #pad .k-run{width:58px;height:58px;font-size:16px;}
+  #pad .k-run.on{background:rgba(255,176,74,.9);border-color:#ffe1b0;color:#3a1d00;}
+  #pad .k-act{width:92px;height:92px;font-size:22px;background:linear-gradient(180deg,#5ccbff,#1f7dff);border-color:rgba(170,225,255,.85);color:#04122a;
+    box-shadow:0 4px 16px rgba(31,125,255,.45),inset 0 1px 0 rgba(255,255,255,.35);}
+  #pad .k-act.on{background:linear-gradient(180deg,#a6e4ff,#3f9bff);transform:scale(.95);}
+  #pad .k-act.dim{background:rgba(30,54,104,.5);border-color:rgba(120,170,255,.4);color:#9fb6e6;box-shadow:none;}
+  /* 横屏手机：按键组浮到屏幕底部两角（不占画面高度），避开右上角平台按钮 */
   @media (orientation: landscape) and (max-height: 520px){
     body.touch #stage{align-items:center;padding-top:0;}
-    body.touch #pad{position:fixed;left:0;right:0;bottom:0;z-index:6;flex-wrap:nowrap;
-      padding:6px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
-      background:linear-gradient(to top, rgba(5,7,14,.78), rgba(5,7,14,0));pointer-events:none;}
-    body.touch #pad .grp{pointer-events:auto;}
-    body.touch #pad button{height:46px;opacity:.88;}
-    body.touch #pad button.act{height:52px;}
+    body.touch.padshow #pad{position:fixed;left:0;right:0;bottom:0;z-index:6;pointer-events:none;padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+    body.touch #pad .pcol{pointer-events:auto;}
+    body.touch #pad .k-up,#pad .k-down{width:48px;height:48px;font-size:16px;}
+    body.touch #pad .k-left,#pad .k-right{width:58px;height:58px;font-size:22px;}
+    body.touch #pad .k-potion,#pad .k-call{width:48px;height:48px;font-size:12px;}
+    body.touch #pad .k-run{width:48px;height:48px;font-size:14px;}
+    body.touch #pad .k-act{width:72px;height:72px;font-size:18px;}
     body.touch #rot{display:block;left:14px;right:auto;top:12px;text-align:left;}
   }
 </style>
@@ -49,9 +56,14 @@
   <div id="rot">↻ 竖屏游玩更舒服</div>
   <div id="stage"><canvas id="cv"></canvas></div>
   <div id="pad">
-    <div class="grp g1"><button data-k="left">◀</button><button data-k="right">▶</button></div>
-    <div class="grp g2"><button data-k="up">▲</button><button data-k="down">▼</button></div>
-    <div class="grp g3"><button data-k="run" class="sm">跑</button><button data-k="potion" class="sm">药剂<br>¥5</button><button data-k="call" class="sm">电话<br>F</button><button data-k="act" class="act">行动</button></div>
+    <div class="pcol l">
+      <div class="prow"><button class="k-up" data-k="up">▲</button><button class="k-down" data-k="down">▼</button></div>
+      <div class="prow"><button class="k-left" data-k="left">◀</button><button class="k-right" data-k="right">▶</button></div>
+    </div>
+    <div class="pcol r">
+      <div class="prow"><button class="k-potion" data-k="potion">药剂</button><button class="k-call" data-k="call">电话</button></div>
+      <div class="prow"><button class="k-run" data-k="run">跑</button><button class="k-act" data-k="act">行动</button></div>
+    </div>
   </div>
 </div>
 <script>
@@ -1135,7 +1147,7 @@ function startShift() {
   G.monthMealCounts[mi] += 1;
   G.stamina = meal.stamina;
 
-  G.screen = 'play'; G.paused = false; G.quitArm = 0;
+  G.screen = 'play'; G.paused = false; G.quitArm = 0; VIEW.camInit = false; input.run = false;
   G.shiftT = CONFIG.shiftTime;
   G.rushSeen = '';
   G.orders = [];
@@ -3342,6 +3354,7 @@ function update(dt) {
     case 'ending': if (input.act) restart(); break;
   }
   input.act = false; input.potion = false; input.call = false;
+  updateCamera(dt);
 }
 
 /* ============================ 账单 / 结局 ============================ */
@@ -4760,7 +4773,7 @@ function drawTruckBubble(c) {
 function drawToasts(c) {
   const list = G.toasts.slice(-2);
   const w = 146, x0 = 10, pad = 8, lh = 13.5, fs = 10.5;
-  let y = 292;                                      // 月亮（圆心 y=250、半径 26）下方起排
+  let y = VIEW.mob ? 102 : 292;                     // v0.23：手机镜头版里消息排在顶栏下方（屏幕层）；经典视图仍是月亮下方
   for (const tt of list) {
     const inK = Math.min(1, tt.t / 0.22);
     const outK = Math.min(1, Math.max(0, (tt.life - tt.t) / 0.6));
@@ -5230,7 +5243,7 @@ function drawScene(c, t) {
   drawAmbient(c, t);
   drawChest(c, t);
   drawCameo(c, t);
-  drawErrandCard(c);
+  if (!VIEW.mob) drawErrandCard(c);
   drawWaiters(c, t);
   drawWalkers(c);
   drawStairResidents(c, t);
@@ -5245,10 +5258,10 @@ function drawScene(c, t) {
   drawFloats(c);
   drawReview(c);
   if (G.screen === 'play') drawHintBubble(c);
-  drawCallOverlay(c, t);
+  if (!VIEW.mob) drawCallOverlay(c, t);
   drawTruckBubble(c);
   drawCartBubble(c);
-  drawToasts(c);
+  if (!VIEW.mob) drawToasts(c);
   if (G.flash > 0) { c.save(); c.globalAlpha = Math.min(0.5, G.flash * 2.4); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.restore(); }
 }
 
@@ -5495,7 +5508,7 @@ function drawTitle(c) {
   txt(c, TOUCH ? '屏幕下方按键：移动 / 上下 / 跑 / 行动 / 药剂' : 'A D / ← → 移动 · Shift 跑 · W S / ↑ ↓ 上下楼、电梯里选楼层', W / 2, 790, 12.5, '#95a6cc', 'center', '500');
   txt(c, TOUCH ? '竖屏游玩体验最佳' : '空格 接单/送达/进出电梯/喝退猫 · F 打电话 · E 喝药剂 · P 暂停 · M 静音', W / 2, 812, 12.5, '#95a6cc', 'center', '500');
   txt(c, '背景音乐由 AI 生成（海绵音乐）', W / 2, 830, 9.5, '#4f5b82', 'center', '400');
-  txt(c, 'v0.21 试玩原型 · 猫娘计划彩蛋 · 抽签袋台词 · 7~12 月月度新玩意 · 移动端适配', W / 2, 843, 10, '#4f5b82', 'center', '400');
+  txt(c, 'v0.23 试玩原型 · 手机竖屏放大镜头 + 圆形触控键 · 猫娘计划彩蛋 · 月度新玩意', W / 2, 843, 10, '#4f5b82', 'center', '400');
 }
 
 function drawMealIcon(c, x, y, i, a) {
@@ -6078,9 +6091,12 @@ function drawPause(c) {
 
 /* ============================ 渲染入口 ============================ */
 function render() {
+  syncCanvasMode();                        // v0.23：手机竖屏上班时切到「放大镜头」画布（其余界面保持原样）
+  padRefresh();                            // v0.23：触控按键只在上工时显示 + 亮/灰状态 + 行动键文字
+  G.buttons.length = 0;
+  if (VIEW.mob) { renderMob(); return; }
   ctx.setTransform(P, 0, 0, P, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  G.buttons.length = 0;
   if (G.screen === 'title') { drawScene(ctx, G.t); drawTitle(ctx); if (G.metaOpen) drawMeta(ctx); else if (G.dirOpen) drawDir(ctx); else if (G.achOpen) drawAch(ctx); else if (G.cameoOpen) drawCameoBook(ctx); return; }
   drawScene(ctx, G.t);
   if (G.screen === 'play' || G.paused || G.screen === 'intro' || G.screen === 'shiftEnd') drawHUD(ctx);
@@ -6090,6 +6106,50 @@ function render() {
   else if (G.screen === 'bill') drawBill(ctx);
   else if (G.screen === 'cert') drawCert(ctx);
   else if (G.screen === 'ending') drawEnding(ctx);
+}
+
+/* ============================ v0.23：手机竖屏 · 放大镜头视图 ============================ */
+// 只在「手机竖屏 + 上班中（未暂停）」启用：楼体放大 1.3 倍、镜头跟随主角、屏幕宽度只放电梯井/走廊/楼梯间。
+// 电脑版、横屏、标题页、吃饭、账单、结算等界面完全走原来的整屏画法，不受影响。
+function renderMob() {
+  const c = ctx, Hs = VIEW.Hs, z = VIEW.z;
+  c.setTransform(P, 0, 0, P, 0, 0);
+  c.clearRect(0, 0, W, Hs);
+  // 世界层：屏幕 = (世界坐标 - 镜头) * z，镜头视窗从顶栏下方（HUD_H）开始
+  c.save();
+  c.beginPath(); c.rect(0, HUD_H, W, Hs - HUD_H); c.clip();
+  c.setTransform(P * z, 0, 0, P * z, -VIEW.camX * P * z, (HUD_H - VIEW.camY * z) * P);
+  drawScene(c, G.t);
+  c.restore();
+  // 屏幕层：顶栏 + 消息 + 代购卡 + 拨号条 + 车不在画面里的箭头提示
+  c.setTransform(P, 0, 0, P, 0, 0);
+  drawHUD(c);
+  drawToasts(c);
+  drawErrandCard(c);
+  drawCallOverlay(c, G.t);
+  drawCarOffscreenHint(c, G.t);
+}
+// 左侧边缘：快递车 / 外卖车 到了但镜头没框进去 → 显示小车提示 + 剩余秒数
+function drawCarOffscreenHint(c, t) {
+  const items = [];
+  if (G.truck.state === 'here' && VIEW.camX > 132) items.push({ name: '快递车', sec: G.truck.leaveT, col: '#7fd4ff', empty: G.truck.stock <= 0 });
+  if (G.month >= CONFIG.food.fromMonth && G.cart.state === 'here' && VIEW.camX > 178) items.push({ name: '外卖车', sec: G.cart.leaveT, col: '#ffc46b', empty: G.cart.stock <= 0 });
+  let y = HUD_H + 20;
+  for (const it of items) {
+    const w = 150, h = 44, x = 6;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    rr(c, x, y, w, h, 12); c.fillStyle = 'rgba(8,14,32,0.9)'; c.fill();
+    c.strokeStyle = it.col; c.lineWidth = 1.3 + 0.6 * pulse; c.stroke();
+    // 左箭头（往左去找车）
+    c.fillStyle = it.col; c.beginPath(); c.moveTo(x + 10, y + h / 2); c.lineTo(x + 22, y + h / 2 - 9); c.lineTo(x + 22, y + h / 2 + 9); c.closePath(); c.fill();
+    // 小车图标（简单方块车身 + 两个轮子）
+    rr(c, x + 28, y + 12, 24, 12, 3); c.fillStyle = it.col; c.fill();
+    rr(c, x + 34, y + 7, 12, 7, 2); c.fill();
+    c.fillStyle = '#0b1220'; c.beginPath(); c.arc(x + 34, y + 25, 3.2, 0, 7); c.arc(x + 47, y + 25, 3.2, 0, 7); c.fill();
+    txt(c, it.name + (it.empty ? '（已空）' : ''), x + 58, y + 20, 13.5, it.col, 'left', '800');
+    txt(c, Math.max(0, Math.ceil(it.sec)) + ' 秒后开走', x + 58, y + 36, 11, '#dbe6ff', 'left', '600');
+    y += h + 8;
+  }
 }
 
 /* ============================ 主循环 ============================ */
@@ -6133,7 +6193,7 @@ function onTap(x, y) {
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); Snd.init();
   const r = cv.getBoundingClientRect();
-  onTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+  onTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * (VIEW.mob ? VIEW.Hs : H));   // v0.23：镜头版逻辑高度是 VIEW.Hs
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { try { Music.update(); } catch (e) {} });   // 切后台停、回来接着放
@@ -6175,41 +6235,175 @@ window.addEventListener('keyup', e => {
 });
 window.addEventListener('blur', () => { input.left = input.right = input.up = input.down = input.run = false; input.actDown = false; });
 
-// 手机按键
-document.querySelectorAll('#pad button').forEach(btn => {
-  const k = btn.dataset.k;
-  btn.addEventListener('pointerdown', e => {
-    e.preventDefault(); Snd.init();
-    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    btn.classList.add('down');
-    if (k === 'act' || k === 'potion') { input[k] = true; }
-    else input[k] = true;
-    if (k === 'act') input.actDown = true;
-    if (k === 'act') {            // 触屏上“行动”键也能点确认按钮
-      // 留待 update 处理
-    }
-  });
-  const rel = () => {
-    btn.classList.remove('down');
-    if (k === 'act') input.actDown = false;
-    if (k !== 'act' && k !== 'potion' && k !== 'call') input[k] = false;
-  };
-  btn.addEventListener('pointerup', rel);
-  btn.addEventListener('pointercancel', rel);
-  btn.addEventListener('lostpointercapture', rel);
-  btn.addEventListener('contextmenu', e => e.preventDefault());
-});
+/* ============================ 触控按键（v0.23：圆形半透明 / 滑指换键 / 跑开关 / 行动键随场景变字） ============================ */
+const PAD_EL = {};
+try { document.querySelectorAll('#pad button').forEach(b => { const k = b.dataset.k; (PAD_EL[k] = PAD_EL[k] || []).push(b); }); } catch (e) {}
+const TPad = { ptr: {}, label: '' };
+function padKeyDown(k) {
+  if (k === 'act') { input.act = true; input.actDown = true; return; }
+  if (k === 'potion') { input.potion = true; return; }
+  if (k === 'call') { input.call = true; return; }
+  if (k === 'run') { input.run = !input.run; Snd.tick(); return; }      // 跑：开关（点一下持续跑，再点走路）
+  input[k] = true;
+}
+function padKeyUp(k) {
+  if (k === 'act') { input.actDown = false; return; }
+  if (k === 'potion' || k === 'call' || k === 'run') return;
+  input[k] = false;
+}
+function padPress(pid, btn) {
+  const k = btn && btn.dataset ? btn.dataset.k : '';
+  if (!k) return;
+  if (TPad.ptr[pid] === k) return;
+  if (TPad.ptr[pid]) padRelease(pid);
+  if (k !== 'run' && k !== 'act' && TPad.ptr[pid] == null) { /* miss */ }
+  // 同一按键已经被别的指头按着：只登记，不重复触发
+  let already = false;
+  for (const q in TPad.ptr) if (TPad.ptr[q] === k) already = true;
+  TPad.ptr[pid] = k;
+  btn.classList.add('on');
+  if (already) return;
+  padKeyDown(k);
+}
+function padRelease(pid) {
+  const k = TPad.ptr[pid]; if (!k) return;
+  delete TPad.ptr[pid];
+  for (const q in TPad.ptr) if (TPad.ptr[q] === k) return;      // 还有别的指头按着同一个键
+  padKeyUp(k);
+  const els = PAD_EL[k]; if (els) els.forEach(b => b.classList.remove('on'));
+}
+function padReleaseAll() { for (const pid in TPad.ptr) padRelease(pid); }
+// 行动键的文字随场景变化：接单 / 敲门 / 进梯 / 坐下 / 撸猫 …（取自当前提示 G.hint / 主角状态）
+function actLabel() {
+  const p = G.player, e = G.elev;
+  if (p.state === 'elev') { if (e.state === 'open') return '出梯'; if (e.kidLit.length) return '按灭'; return ''; }
+  if (p.state === 'sit') return '起身';
+  if (p.state !== 'walk') return '';
+  const h = G.hint || '';
+  if (!h || h === HINT_CALL) return '';
+  if (h.indexOf('接快递') === 0 || h.indexOf('取外卖') === 0) return '接单';
+  if (h.indexOf('送达') === 0) return '敲门';
+  if (h.indexOf('进入电梯') === 0) return '进梯';
+  if (h === '电梯满了') return '';
+  if (h.indexOf('呼叫') >= 0 || h.indexOf('已呼叫') >= 0 || h === '等电梯…' || h.indexOf('改呼') >= 0) return '电梯';
+  if (h.indexOf('坐下') === 0) return '坐下';
+  if (h.indexOf('买煎饼') === 0) return '买';
+  if (h.indexOf('撸猫') === 0) return '撸猫';
+  if (h.indexOf('喝退猫') === 0) return '赶猫';
+  if (h.indexOf('打个招呼') >= 0) return '招呼';
+  if (h.indexOf('打开宝箱') === 0) return '开箱';
+  if (h.indexOf('投柜') === 0) return '投柜';
+  if (h.indexOf('代购煎饼') >= 0) return '送餐';
+  return '';
+}
+function padRefresh() {
+  const show = !!TOUCH && G.screen === 'play' && !G.paused;
+  const bd = document.body.classList;
+  if (show) { if (bd.contains) { if (!bd.contains('padshow')) bd.add('padshow'); } else bd.add('padshow'); }
+  else { if (bd.contains) { if (bd.contains('padshow')) bd.remove('padshow'); } else bd.remove('padshow'); }
+  if (!TOUCH) return;
+  // 跑开关：体力见底自动关
+  if (input.run && G.stamina <= 0.01) input.run = false;
+  const p = G.player, e = G.elev, f = p.floor;
+  const inElev = p.state === 'elev', walk = p.state === 'walk';
+  const nearLand = Math.abs(p.x - landing(f)) <= 40;
+  const curSel = e.pty != null ? e.pty : e.floor;
+  const up = inElev ? (curSel < CONFIG.floors) : (walk && nearLand && f < CONFIG.floors);
+  const down = inElev ? (curSel > 0) : (walk && nearLand && f > 0);
+  const potionOk = G.money + 1e-9 >= CONFIG.potionCost && G.stamina < staminaCap() - 0.01;
+  const callOk = !G.call && callOrderActive();
+  const lab = actLabel();
+  const dim = (k, off) => { const els = PAD_EL[k]; if (els) els.forEach(b => b.classList.toggle('dim', !!off)); };
+  dim('left', !walk); dim('right', !walk);
+  dim('up', !up); dim('down', !down);
+  dim('potion', !potionOk); dim('call', !callOk);
+  dim('act', !lab);
+  { const els = PAD_EL.run; if (els) els.forEach(b => b.classList.toggle('on', !!input.run)); }
+  const want = lab || '行动';
+  if (TPad.label !== want) { TPad.label = want; const els = PAD_EL.act; if (els) els.forEach(b => { b.textContent = want; }); }
+  if (!show && TPad.ptr && Object.keys(TPad.ptr).length) padReleaseAll();
+}
+try {
+  const padEl = document.getElementById('pad');
+  if (padEl && padEl.addEventListener) {
+    const btnAt = (x, y) => { try { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('#pad button') : null; } catch (e) { return null; } };
+    padEl.addEventListener('pointerdown', e => {
+      e.preventDefault(); Snd.init();
+      const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!btn) return;
+      try { padEl.setPointerCapture(e.pointerId); } catch (err) {}
+      padPress(e.pointerId, btn);
+    });
+    padEl.addEventListener('pointermove', e => {
+      if (TPad.ptr[e.pointerId] == null) return;
+      const btn = btnAt(e.clientX, e.clientY);
+      if (btn) { padPress(e.pointerId, btn); return; }                   // 手指滑到另一个键 → 直接换
+      const r = padEl.getBoundingClientRect();
+      const inside = e.clientX >= r.left - 10 && e.clientX <= r.right + 10 && e.clientY >= r.top - 26 && e.clientY <= r.bottom + 8;
+      if (!inside) padRelease(e.pointerId);                              // 滑出按键区 → 松开
+    });
+    const up = e => padRelease(e.pointerId);
+    padEl.addEventListener('pointerup', up);
+    padEl.addEventListener('pointercancel', up);
+    padEl.addEventListener('lostpointercapture', up);
+    padEl.addEventListener('contextmenu', e => e.preventDefault());
+  }
+} catch (e) {}
 
 /* ============================ 尺寸 / 初始化 ============================ */
-function resize() {
+// v0.23：手机竖屏的「放大镜头」视图状态（VIEW.mob=false 时一切照旧）
+const VIEW = { mob: false, z: 1.3, camX: 0, camY: 0, Hs: 860, camInit: false };
+let _mobKey = '';
+function phonePortrait() { try { return TOUCH && window.innerHeight >= window.innerWidth; } catch (e) { return false; } }
+function mobView() { return phonePortrait() && G.screen === 'play' && !G.paused; }
+// 镜头平滑跟随：横向 0..W-ww，纵向 0..H-wh（到顶楼 0、到大堂停），开局直接贴到位
+function updateCamera(dt) {
+  if (!mobView()) { VIEW.camInit = false; return; }
+  const Hs = VIEW.Hs, p = G.player;
+  const z = Math.max(1.3, (Hs - HUD_H) / 852);            // 楼体放大 1.3 倍；特别高的屏幕再略放大，保证纵向铺满不留黑块
+  VIEW.z = z;
+  const ww = W / z, wh = (Hs - HUD_H) / z;
+  const tx = clamp(p.x - ww * 0.46, 0, Math.max(0, W - ww));
+  const ty = clamp((p.y - 16) - wh * 0.58, 0, Math.max(0, H - wh));
+  if (!VIEW.camInit) { VIEW.camInit = true; VIEW.camX = tx; VIEW.camY = ty; return; }
+  const k = 1 - Math.exp(-dt * 7);
+  VIEW.camX += (tx - VIEW.camX) * k;
+  VIEW.camY += (ty - VIEW.camY) * k;
+}
+function resizeClassicStyle() {
   const st = document.getElementById('stage').getBoundingClientRect();
   const s = Math.max(0.1, Math.min(st.width / W, st.height / H));
   cv.style.width = Math.floor(W * s) + 'px';
   cv.style.height = Math.floor(H * s) + 'px';
 }
+function resize() { _mobKey = ''; syncCanvasMode(); }
+// 每帧调用：视图模式或尺寸变了才动 DOM / 背板；没变直接返回
+function syncCanvasMode() {
+  const stageEl = document.getElementById('stage');
+  const mob = mobView();
+  if (mob) {
+    const r = stageEl.getBoundingClientRect();
+    let pt = 0; try { pt = parseFloat(window.getComputedStyle(stageEl).paddingTop) || 0; } catch (e) {}
+    const w = Math.max(50, Math.floor(r.width)), h = Math.max(50, Math.floor(r.height - pt));
+    VIEW.mob = true; VIEW.Hs = Math.max(H, 700 * h / w);
+    const key = 'm' + w + 'x' + h + 'p' + P;
+    if (_mobKey !== key) {
+      _mobKey = key;
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      cv.width = Math.round(W * P); cv.height = Math.round(VIEW.Hs * P);
+    }
+    return;
+  }
+  VIEW.mob = false;
+  if (_mobKey !== 'c') {
+    _mobKey = 'c';
+    cv.width = Math.round(W * P); cv.height = Math.round(H * P);
+    resizeClassicStyle();
+  }
+}
 function setupCanvas() {
-  cv.width = Math.round(W * P); cv.height = Math.round(H * P);
-  resize();
+  _mobKey = '';
+  syncCanvasMode();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   buildBackground();
   // 标题画面里让角色站在门口
