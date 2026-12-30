@@ -23,7 +23,7 @@
   #pad .pcol.r .prow{gap:8px;}
   #pad button{appearance:none;-webkit-appearance:none;border:1.5px solid rgba(120,170,255,.5);border-radius:50%;
     background:rgba(26,42,88,.56);color:#e8f0ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-weight:800;
-    display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;padding:0;margin:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.1;padding:0;margin:0;
     touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.28);transition:transform .06s ease,background-color .06s ease;}
   #pad button.on{background:rgba(96,170,255,.88);border-color:#cfe8ff;color:#fff;transform:scale(.94);}
@@ -37,6 +37,9 @@
     box-shadow:0 4px 16px rgba(31,125,255,.45),inset 0 1px 0 rgba(255,255,255,.35);}
   #pad .k-act.on{background:linear-gradient(180deg,#a6e4ff,#3f9bff);transform:scale(.95);}
   #pad .k-act.dim{background:rgba(30,54,104,.5);border-color:rgba(120,170,255,.4);color:#9fb6e6;box-shadow:none;}
+  /* v0.24：按键第二行小字（data-sub）——大按键「接单 / 长按接满」、药剂「药剂 / ¥30」 */
+  #pad button[data-sub]::after{content:attr(data-sub);display:block;font-size:10px;font-weight:700;line-height:1;opacity:.82;margin-top:2px;letter-spacing:.2px;}
+  #pad .k-potion[data-sub]::after{font-size:10.5px;opacity:.95;color:#ffd35a;}
   /* 横屏手机：按键组浮到屏幕底部两角（不占画面高度），避开右上角平台按钮 */
   @media (orientation: landscape) and (max-height: 520px){
     body.touch #stage{align-items:center;padding-top:0;}
@@ -47,6 +50,8 @@
     body.touch #pad .k-potion,#pad .k-call{width:48px;height:48px;font-size:12px;}
     body.touch #pad .k-run{width:48px;height:48px;font-size:14px;}
     body.touch #pad .k-act{width:72px;height:72px;font-size:18px;}
+    body.touch #pad .k-potion[data-sub]::after{font-size:9px;}
+    body.touch #pad .k-act[data-sub]::after{font-size:8.5px;}
     body.touch #rot{display:block;left:14px;right:auto;top:12px;text-align:left;}
   }
 </style>
@@ -1045,7 +1050,7 @@ function floatText(x, y, text, color) {
 function updateEffects(dt) {
   for (let i = G.toasts.length - 1; i >= 0; i--) { G.toasts[i].t += dt; if (G.toasts[i].t > G.toasts[i].life) G.toasts.splice(i, 1); }
   for (let i = G.floats.length - 1; i >= 0; i--) { G.floats[i].t += dt; if (G.floats[i].t > G.floats[i].life) G.floats.splice(i, 1); }
-  if (G.bubble) { G.bubble.t += dt; if (G.bubble.t > 2.6) G.bubble = null; }
+  if (G.bubble) { G.bubble.t += dt; if (G.bubble.t > BUBBLE_LIFE) G.bubble = null; }
   if (G.review) { G.review.t += dt; if (G.review.t > G.review.life) G.review = null; }
   if (G.cat) { G.cat.t += dt; if (G.cat.t > 1.3) G.cat = null; }
 }
@@ -1114,6 +1119,7 @@ const TIP_FNS = [
 function pickTip() { return pickBag(TIP_FNS)(); }
 
 function beginRun() {
+  RANK.run = null; RANK.my = null; RANK.myErr = '';
   const no = loadPartner();
   savePartner(no + 1);
   G = freshState(no);
@@ -1252,6 +1258,8 @@ function endGame(key) {
   G.ending = key; G.screen = 'ending'; G.paused = false; G.orders = [];
   G.buttons.length = 0;
   Snd.end();
+  // v0.25：Toy 排行榜——把本局结算成一条成绩；已同意自动上榜的直接提交，否则在结局页询问
+  if (RANK.avail) { rankPrepareRun(); if (RANK.consent === true) rankSubmit(); }
 }
 
 /* ============================ 月度新玩意的小工具（v0.20） ============================ */
@@ -2244,7 +2252,8 @@ function robotCrash(r) {
 // 旧画法里快递车占左半、外卖小车占右半；新贴图两张都是满幅 172 宽，同时在场会叠在一起，
 // 所以贴图模式下固定摆位：快递车缩到 0.72 靠左（内容约 0..92），外卖车缩到 0.62 靠右（内容约 92..162），
 // 「硅基快递」「外卖」白字按屏幕尺寸单独画在车身上（不跟着缩，保证看得清）。
-const VEH_ART = { tw: 172, th: 126, truckS: 0.72, truckX: -15.84, cartS: 0.62, cartX: 73.71 };
+// v0.24：两车同时在场时拉开距离——快递车 0.66（内容约 0..84）、外卖车 0.58（内容约 100..165），中间留 ~16px 空隙
+const VEH_ART = { tw: 172, th: 126, truckS: 0.66, truckX: -14.52, cartS: 0.58, cartX: 82.89 };
 let SPR = { x: 0, y: 724, w: 172, h: 138 };     // 旧色块车精灵盒（兼容备用画法）
 let truckSprite = null, cartSprite = null;      // 旧画法
 let truckArt = null, cartArt = null;            // 贴图画法（172×126 逻辑尺寸，不含字）
@@ -2375,10 +2384,10 @@ function updateVehicle(v, dt, leaveMin, leaveMax, awayMin, awayMax, label, cx, s
   }
 }
 function updateVehicles(dt) {
-  updateVehicle(G.truck, dt, CONFIG.vehicleLeaveMin, CONFIG.vehicleLeaveMax, CONFIG.vehicleAwayMin, CONFIG.vehicleAwayMax, '快递车 ', 66, CONFIG.expressStock[0], CONFIG.expressStock[1]);
-  if (G.month >= CONFIG.food.fromMonth) updateVehicle(G.cart, dt, CONFIG.food.cartLeaveMin, CONFIG.food.cartLeaveMax, CONFIG.food.cartAwayMin, CONFIG.food.cartAwayMax, '外卖车 ', 139, CONFIG.food.stockMin, CONFIG.food.stockMax);
+  updateVehicle(G.truck, dt, CONFIG.vehicleLeaveMin, CONFIG.vehicleLeaveMax, CONFIG.vehicleAwayMin, CONFIG.vehicleAwayMax, '快递车 ', 42, CONFIG.expressStock[0], CONFIG.expressStock[1]);
+  if (G.month >= CONFIG.food.fromMonth) updateVehicle(G.cart, dt, CONFIG.food.cartLeaveMin, CONFIG.food.cartLeaveMax, CONFIG.food.cartAwayMin, CONFIG.food.cartAwayMax, '外卖车 ', 133, CONFIG.food.stockMin, CONFIG.food.stockMax);
   else G.cart.state = 'gone';
-  if (G.cartBubble) { G.cartBubble.t += dt; if (G.cartBubble.t > 2.6) G.cartBubble = null; }
+  if (G.cartBubble) { G.cartBubble.t += dt; if (G.cartBubble.t > BUBBLE_LIFE) G.cartBubble = null; }
 }
 
 /* ============================ 玩家 ============================ */
@@ -2431,6 +2440,8 @@ function catThreatNear() {
 }
 const HINT_CALL = 'CALL_F';                              // v0.22：失联单的「按 F 打电话」提示（currentHintLabel 里翻译成长句）
 function hasCallOrder() { return G.orders.some(o => o.kind === 'food' && o.mode === 'call' && o.cust && o.cust.hidden); }
+// v0.24：车边接单提示（接快递 / 取外卖）——手机镜头版不再画头顶气泡，改由大按键「接单 / 长按接满」承担
+function hintIsPickup(h) { return !!h && (h.indexOf('接快递') === 0 || h.indexOf('取外卖') === 0); }
 function computeHint() {
   const p = G.player, e = G.elev, f = p.floor;
   if (p.state !== 'walk') return '';
@@ -4648,22 +4659,27 @@ function drawVehicles(c) {
       c.restore();
     } else c.drawImage(cartSprite, SPR.x + ca.off, SPR.y, SPR.w, SPR.h);
   }
-  if (t.state === 'here') vehTag(c, (truckArt ? 46 : 58) + t.off, '快递余' + t.stock + '件', '#7fe9ff', truckArt ? 741 : 749);
-  if (foodOn && ca.state === 'here') vehTag(c, (cartArt ? 127 : 134) + ca.off, '外卖余' + ca.stock + '份', '#ffcf7a', cartArt ? 752 : 766);
+  if (t.state === 'here') vehTag(c, (truckArt ? 42 : 58) + t.off, '快递余' + t.stock + '件', '#7fe9ff', truckArt ? 741 : 749);
+  if (foodOn && ca.state === 'here') vehTag(c, (cartArt ? 133 : 134) + ca.off, '外卖余' + ca.stock + '份', '#ffcf7a', cartArt ? 752 : 766);
 }
-function drawCartBubble(c) {
+// v0.24：车辆语音气泡统一只留 2.0 秒；两只气泡都停在「幸福里小区 · 东门」招牌上方（不压招牌、不压余货标签），
+// 同时出现时外卖车气泡叠在快递车气泡上面。
+const BUBBLE_LIFE = 2.0;
+function drawCartBubble(c, truckRect) {
   const b = G.cartBubble; if (!b) return;
   const k = b.t;
-  const a = Math.min(1, k / 0.15) * Math.min(1, Math.max(0, (2.6 - k) / 0.3));
+  const a = Math.min(1, k / 0.15) * Math.min(1, Math.max(0, (BUBBLE_LIFE - k) / 0.3));
   if (a <= 0.01) return;
   c.save(); c.globalAlpha = a;
   c.font = '600 11.5px ' + FONT_SANS;
-  const lines = wrapLines(c, b.text, 196);
-  const w = Math.max.apply(null, lines.map(l => c.measureText(l).width)) + 20, h = lines.length * 15 + 12;
-  const x = Math.max(6, 150 - w / 2), y = 740 - h - 8;
-  c.fillStyle = 'rgba(255,248,235,0.97)'; rr(c, x, y, w, h, 9); c.fill();
-  c.beginPath(); c.moveTo(140, y + h - 1); c.lineTo(156, y + h - 1); c.lineTo(148, y + h + 8); c.closePath(); c.fill();
-  lines.forEach((ln, i) => txt(c, ln, x + 10, y + 18 + i * 15, 11.5, '#4a2f0a', 'left', '600'));
+  const lines = wrapLines(c, b.text, 138);
+  const w = Math.max.apply(null, lines.map(l => c.measureText(l).width)) + 22, h = lines.length * 15 + 13;
+  const cx = 133, x = clamp(cx - w / 2, 4, 164 - w);
+  const y = truckRect ? (truckRect.y - 7 - h) : (684 - h);
+  c.fillStyle = 'rgba(255,248,235,0.97)'; rr(c, x, y, w, h, 10); c.fill();
+  const tx = clamp(cx, x + 14, x + w - 14);
+  c.beginPath(); c.moveTo(tx - 8, y + h - 1); c.lineTo(tx + 8, y + h - 1); c.lineTo(tx, y + h + 8); c.closePath(); c.fill();
+  lines.forEach((ln, i) => txt(c, ln, x + 11, y + 19 + i * 15, 11.5, '#4a2f0a', 'left', '600'));
   c.restore();
 }
 
@@ -4724,6 +4740,7 @@ function drawDoorTypeTag(c) {
 }
 function drawHintBubble(c) {
   if (G.paused) return;
+  if (VIEW.mob && hintIsPickup(G.hint)) return;          // v0.24：手机镜头版接单不再冒头顶气泡（免得盖住两辆车）
   const p = G.player;
   let label = currentHintLabel();
   if (!label) return;
@@ -4751,20 +4768,22 @@ function drawHintBubble(c) {
 }
 
 function drawTruckBubble(c) {
-  const b = G.bubble; if (!b) return;
+  const b = G.bubble; if (!b) return null;
   const k = b.t;
-  const a = Math.min(1, k / 0.15) * Math.min(1, Math.max(0, (2.6 - k) / 0.3));
-  if (a <= 0.01) return;
+  const a = Math.min(1, k / 0.15) * Math.min(1, Math.max(0, (BUBBLE_LIFE - k) / 0.3));
+  if (a <= 0.01) return null;
   c.save(); c.globalAlpha = a;
-  c.font = '600 12.5px ' + FONT_SANS;
-  const lines = wrapLines(c, b.text, 238);
-  const w = Math.max.apply(null, lines.map(l => c.measureText(l).width)) + 24;
-  const h = lines.length * 17 + 14;
-  const x = 16, y = 686 - h;
+  c.font = '600 11.5px ' + FONT_SANS;
+  const lines = wrapLines(c, b.text, 138);
+  const w = Math.max.apply(null, lines.map(l => c.measureText(l).width)) + 22;
+  const h = lines.length * 15 + 13;
+  const cx = 42, x = clamp(cx - w / 2, 4, 164 - w), y = 684 - h;
   c.fillStyle = 'rgba(244,249,255,0.97)'; rr(c, x, y, w, h, 10); c.fill();
-  c.beginPath(); c.moveTo(80, y + h - 1); c.lineTo(98, y + h - 1); c.lineTo(88, y + h + 9); c.closePath(); c.fill();
-  lines.forEach((ln, i) => txt(c, ln, x + 12, y + 21 + i * 17, 12.5, '#1b2540', 'left', '600'));
+  const tx = clamp(cx, x + 14, x + w - 14);
+  c.beginPath(); c.moveTo(tx - 8, y + h - 1); c.lineTo(tx + 8, y + h - 1); c.lineTo(tx, y + h + 8); c.closePath(); c.fill();
+  lines.forEach((ln, i) => txt(c, ln, x + 11, y + 19 + i * 15, 11.5, '#1b2540', 'left', '600'));
   c.restore();
+  return { x: x, y: y, w: w, h: h };
 }
 
 // 提示弹窗（v0.13）：从右上角挪到左边夜空、月亮下方；宽度不超过夜空那一栏（楼体从 158 开始）；
@@ -5259,8 +5278,8 @@ function drawScene(c, t) {
   drawReview(c);
   if (G.screen === 'play') drawHintBubble(c);
   if (!VIEW.mob) drawCallOverlay(c, t);
-  drawTruckBubble(c);
-  drawCartBubble(c);
+  const trRect = drawTruckBubble(c);
+  drawCartBubble(c, trRect);
   if (!VIEW.mob) drawToasts(c);
   if (G.flash > 0) { c.save(); c.globalAlpha = Math.min(0.5, G.flash * 2.4); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.restore(); }
 }
@@ -5493,10 +5512,15 @@ function drawTitle(c) {
 
   // 前员工手册（局外养成）：活过一个月 +1 培训点，回这里加点 / 退点
   const sum = metaSummary();
-  drawBtn(c, 42, 658, 148, 34, '传承手册' + (META.points > 0 ? '·' + META.points + '点' : (sum ? '·已生效' : '')), META.points > 0 ? 'gold' : 'ghost', () => { G.metaOpen = true; G.dirOpen = false; G.achOpen = false; G.cameoOpen = false; Snd.click(); });
-  drawBtn(c, 198, 658, 148, 34, '通讯录 ' + dirCount() + '/48', dirCount() >= 48 ? 'gold' : 'ghost', () => { G.dirOpen = true; G.metaOpen = false; G.achOpen = false; G.cameoOpen = false; Snd.click(); });
-  drawBtn(c, 354, 658, 148, 34, '业绩 ' + achCount() + '/' + ACHIEVEMENTS.length, achCount() >= ACHIEVEMENTS.length ? 'gold' : 'ghost', () => { G.achOpen = true; G.metaOpen = false; G.dirOpen = false; G.cameoOpen = false; Snd.click(); });
-  drawBtn(c, 510, 658, 148, 34, '彩蛋 ' + cameoMetCount() + '/' + CAMEOS.length, cameoMetCount() >= CAMEOS.length ? 'gold' : 'ghost', () => { G.cameoOpen = true; G.metaOpen = false; G.dirOpen = false; G.achOpen = false; Snd.click(); });
+  // v0.25：Toy 容器内多一个「排行榜」入口（共 5 个按钮，略窄一些）；不在 Toy 里保持原来 4 个
+  const closeOther = (keep) => { G.metaOpen = (keep === 'meta'); G.dirOpen = (keep === 'dir'); G.achOpen = (keep === 'ach'); G.cameoOpen = (keep === 'cameo'); RANK.open = (keep === 'rank'); };
+  const tBtn = RANK.avail ? { n: 5, w: 122, g: 6, x0: 30 } : { n: 4, w: 148, g: 8, x0: 42 };
+  const tb = (i, label, gold, fn) => drawBtn(c, tBtn.x0 + i * (tBtn.w + tBtn.g), 658, tBtn.w, 34, label, gold ? 'gold' : 'ghost', fn);
+  tb(0, '传承手册' + (META.points > 0 ? '·' + META.points + '点' : (sum ? '·已生效' : '')), META.points > 0, () => { closeOther('meta'); Snd.click(); });
+  tb(1, '通讯录 ' + dirCount() + '/48', dirCount() >= 48, () => { closeOther('dir'); Snd.click(); });
+  tb(2, '业绩 ' + achCount() + '/' + ACHIEVEMENTS.length, achCount() >= ACHIEVEMENTS.length, () => { closeOther('ach'); Snd.click(); });
+  tb(3, '彩蛋 ' + cameoMetCount() + '/' + CAMEOS.length, cameoMetCount() >= CAMEOS.length, () => { closeOther('cameo'); Snd.click(); });
+  if (RANK.avail) tb(4, '排行榜', false, () => { closeOther('rank'); Snd.click(); if (!RANK.list && !RANK.listLoading) rankLoadList(); });
   if (sum) txt(c, '已生效：' + sum + ' · 累计培训点 ' + META.total, W / 2, 706, 11, '#8fd8b8', 'center', '500');
 
   // 上一位
@@ -5508,7 +5532,7 @@ function drawTitle(c) {
   txt(c, TOUCH ? '屏幕下方按键：移动 / 上下 / 跑 / 行动 / 药剂' : 'A D / ← → 移动 · Shift 跑 · W S / ↑ ↓ 上下楼、电梯里选楼层', W / 2, 790, 12.5, '#95a6cc', 'center', '500');
   txt(c, TOUCH ? '竖屏游玩体验最佳' : '空格 接单/送达/进出电梯/喝退猫 · F 打电话 · E 喝药剂 · P 暂停 · M 静音', W / 2, 812, 12.5, '#95a6cc', 'center', '500');
   txt(c, '背景音乐由 AI 生成（海绵音乐）', W / 2, 830, 9.5, '#4f5b82', 'center', '400');
-  txt(c, 'v0.23 试玩原型 · 手机竖屏放大镜头 + 圆形触控键 · 猫娘计划彩蛋 · 月度新玩意', W / 2, 843, 10, '#4f5b82', 'center', '400');
+  txt(c, 'v0.25 试玩原型 · 手机竖屏放大镜头 · B 站 Toy 综合榜 · 猫娘计划彩蛋 · 月度新玩意', W / 2, 843, 10, '#4f5b82', 'center', '400');
 }
 
 function drawMealIcon(c, x, y, i, a) {
@@ -5887,10 +5911,204 @@ function drawEnding(c) {
   });
   txt(c, '工号 #' + G.partnerNo + ' · 止步于第 ' + G.month + ' 月', W / 2, py + ph + 26, 12, '#6f7ba3', 'center', '500');
 
-  // 再来一局
-  drawBtn(c, 210, 716, 280, 58, '再来一局', 'primary', () => restart());
+  // —— v0.25：Toy 排行榜（只在 Toy 容器里出现）——
+  const RK = (RANK.avail && RANK.run) ? RANK.run : null;
+  if (RK) {
+    txt(c, '小区综合榜 · 本局 ' + RK.score + ' 分（' + rankScoreText(RK.score) + '）', W / 2, 676, 14.5, '#ffe2a0', 'center', '800');
+    let msg = '', ask = false;
+    if (RK.status === 'sending') msg = '正在提交到 B 站排行榜…';
+    else if (RK.status === 'done') msg = '已上榜' + (RANK.my ? (' · 当前第 ' + RANK.my.rank + ' 名') : '') + ' · 之后每局自动提交';
+    else if (RK.status === 'err') msg = RK.msg || '本局未上榜';
+    else if (RANK.consent === true) msg = '正在准备提交到 B 站排行榜…';
+    else if (RANK.consent === false) msg = '已选择不上榜（可在标题页「排行榜」里随时加入）';
+    else ask = true;
+    if (ask) {
+      txt(c, '上榜会公开你的 B 站昵称和头像，成绩记在当前账号名下；同意后每局自动提交。', W / 2, 695, 11, '#9fb0d8', 'center', '500');
+      txt(c, '随时可在标题页「排行榜」里关闭并清空成绩。', W / 2, 710, 11, '#7f8cb3', 'center', '500');
+      drawBtn(c, 182, 720, 156, 48, '上榜', 'gold', () => { saveRankConsent(true); RANK.my = null; rankLoadMy(); rankSubmit(); Snd.click(); });
+      drawBtn(c, 362, 720, 156, 48, '不上榜', 'ghost', () => { saveRankConsent(false); Snd.click(); });
+    } else {
+      txt(c, msg, W / 2, 696, 12, RK.status === 'err' ? '#ff9a8a' : '#9fb0d8', 'center', '600');
+      drawBtn(c, 210, 716, 280, 58, '再来一局', 'primary', () => restart());
+    }
+  } else {
+    // 再来一局
+    drawBtn(c, 210, 716, 280, 58, '再来一局', 'primary', () => restart());
+  }
   txt(c, '下一位伙伴 · 工号 #' + (G.partnerNo + 1), W / 2, 798, 12, '#8d9ac0', 'center', '500');
   txt(c, TOUCH ? '点按钮重新开始' : '空格 / 点击按钮重新开始', W / 2, 820, 11, '#5c6890', 'center', '400');
+}
+
+/* ============================ v0.25：B 站 Toy 排行榜（综合榜 · 榜位 1） ============================ */
+// 只在 Toy 容器内（B 站 App / Web 的 Toy 页面，iframe 里）启用；本地双击、普通浏览器里 RANK.avail=false，一切照旧。
+// 积分 = 存活月数 × 1000000 + min(max(余钱, 0), 999999)。Toy 分数必须是 ±16,777,215 内的整数；满 12 个月最高约 1300 万分级。
+// 存活月数按「已结清的账单」算（中途倒下不算没付清的那个月）；同月比余钱，余钱为负按 0。
+// 榜单公开显示 B 站昵称和头像；首次上榜要玩家明确同意，之后每局结束自动提交；可在标题页「排行榜」里退出并清空。
+const RANK_BOARD = 1, RANK_CONSENT_KEY = 'xqy_rank_consent_v1', RANK_LS_KEY = 'xqy_rank_ok_v1';
+const RANK = { avail: false, consent: null, period: 'all', open: false, list: null, listErr: '', listLoading: false, my: null, myErr: '', run: null };
+const RANK_AV = {};
+function inToyHost() { try { return !!(window.toy && (window.__toyMock || window.self !== window.top)); } catch (e) { return false; } }
+function rankMonths() { return Math.max(0, Math.min(CONFIG.endMonth, (G.month || 1) - 1)); }
+function rankScoreOf(months, money) { return months * 1000000 + Math.max(0, Math.min(999999, Math.round(money || 0))); }
+function rankDecode(score) { const s = Math.max(0, Math.round(score || 0)); const m = Math.floor(s / 1000000); return { months: m, money: s - m * 1000000 }; }
+function rankScoreText(score) { const d = rankDecode(score); return '第 ' + d.months + ' 月 · ' + fmtY(d.money); }
+function rankErrText(e) {
+  const t = e && e.type, code = e && e.code;
+  if (t === 'not_logged_in') return '登录 B 站账号后才能上榜';
+  if (t === 'user_denied') return '没有授权，本局未上榜';
+  if (t === 'no_permission') return '当前账号没有上榜权限';
+  if (code === 307044) return '上榜太频繁，稍后再试';
+  if (t === 'unsupported') return '预览模式或当前版本 Toy 暂不支持上榜';
+  if (t === 'network_error' || t === 'http_error') return '网络开小差了，本局未上榜';
+  return '上榜失败（' + (t || 'unknown') + '）';
+}
+function rankAvatar(url) {
+  if (!url || typeof url !== 'string') return null;
+  const proto = 'https:' + '//';
+  if (url.slice(0, 2) === '//') url = proto + url.slice(2);
+  else if (url.slice(0, 7) === 'http' + '://') url = proto + url.slice(7);
+  if (url.indexOf(proto) !== 0) return null;
+  // 只加载 B 站自家图床的头像地址（其他地址一律显示首字占位）
+  const host = url.slice(proto.length).split('/')[0].toLowerCase();
+  const okHost = host === 'hdslb.com' || host === 'bilibili.com' || host.slice(-10) === '.hdslb.com' || host.slice(-13) === '.bilibili.com';
+  if (!okHost) return null;
+  let im = RANK_AV[url];
+  if (im === undefined) { im = new Image(); RANK_AV[url] = im; im.src = url; }
+  return im;
+}
+// —— 参与同意（云存档 + 本地兜底；只有明确同意才自动提交） ——
+function loadRankConsent() {
+  let local = null;
+  try { local = localStorage.getItem(RANK_LS_KEY); } catch (e) {}
+  RANK.consent = local === '1' ? true : (local === '0' ? false : null);
+  if (!RANK.avail || !window.toy.getCloudStorage) return;
+  try {
+    window.toy.getCloudStorage([RANK_CONSENT_KEY]).then(res => {
+      const v = res && res[RANK_CONSENT_KEY];
+      if (v === 'on') RANK.consent = true; else if (v === 'off') RANK.consent = false;
+    }).catch(() => {});
+  } catch (e) {}
+}
+function saveRankConsent(on) {
+  RANK.consent = !!on;
+  try { localStorage.setItem(RANK_LS_KEY, on ? '1' : '0'); } catch (e) {}
+  if (!RANK.avail) return;
+  try { if (window.toy.setCloudStorage) { const p = window.toy.setCloudStorage({ [RANK_CONSENT_KEY]: on ? 'on' : 'off' }); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+  try { if (!on && window.toy.clearScore) { const p = window.toy.clearScore({ boards: [RANK_BOARD] }); if (p && p.catch) p.catch(() => {}); RANK.my = null; RANK.list = null; } } catch (e) {}
+}
+
+// —— 提交本局成绩（结局时调用；每局最多一次，失败不自动重试） ——
+function rankPrepareRun() {
+  const months = rankMonths(), money = G.money;
+  const note = ('第 ' + months + ' 月 · 余钱 ' + fmtY(money) + ' · 送达 ' + (G.stats.delivered || 0) + ' 单').slice(0, 200);
+  RANK.run = { score: rankScoreOf(months, money), months: months, money: money, note: note, status: 'idle', msg: '' };
+}
+function rankSubmit() {
+  const r = RANK.run;
+  if (!r || !RANK.avail || r.status === 'sending' || r.status === 'done') return;
+  if (!(Number.isInteger(r.score) && r.score >= 0 && r.score <= 16777215)) { r.status = 'err'; r.msg = '成绩异常，本局未提交'; return; }
+  r.status = 'sending'; r.msg = '';
+  let p;
+  try { p = window.toy.submitScore({ board: RANK_BOARD, score: r.score, scoreNote: r.note }); } catch (e) { r.status = 'err'; r.msg = rankErrText(e); return; }
+  if (!p || !p.then) { r.status = 'err'; r.msg = '上榜失败（无响应）'; return; }
+  p.then(() => { r.status = 'done'; rankLoadMy(); })
+   .catch(e => { r.status = 'err'; r.msg = rankErrText(e); });
+}
+// —— 读榜（标题页「排行榜」面板用） ——
+function rankLoadList() {
+  if (!RANK.avail) return;
+  const period = RANK.period;
+  RANK.listLoading = true; RANK.listErr = ''; RANK.my = null; RANK.myErr = '';
+  let p;
+  try { p = window.toy.getRankList({ board: RANK_BOARD, period: period, limit: 50, withScoreNote: true }); } catch (e) { RANK.listLoading = false; RANK.listErr = rankErrText(e); return; }
+  if (!p || !p.then) { RANK.listLoading = false; RANK.listErr = '榜单读取失败（无响应）'; return; }
+  p.then(list => {
+    if (RANK.period !== period) return;
+    RANK.listLoading = false;
+    RANK.list = Array.isArray(list) ? list.filter(x => x && isFinite(x.score)).slice(0, 50) : [];
+    rankLoadMy();
+  }).catch(e => { if (RANK.period !== period) return; RANK.listLoading = false; RANK.listErr = rankErrText(e); });
+}
+function rankLoadMy() {
+  if (!RANK.avail || !window.toy.getMyRank) return;
+  const period = RANK.period;
+  let p; try { p = window.toy.getMyRank({ board: RANK_BOARD, period: period }); } catch (e) { RANK.my = null; return; }
+  if (!p || !p.then) return;
+  p.then(res => {
+    if (RANK.period !== period) return;
+    RANK.my = (res && res.ranked !== false && res.rank > 0) ? res : null;
+    RANK.myErr = '';
+  }).catch(e => { if (RANK.period !== period) return; RANK.my = null; RANK.myErr = rankErrText(e); });
+}
+
+function drawRank(c) {
+  c.fillStyle = 'rgba(4,8,18,0.88)'; c.fillRect(0, 0, W, H);
+  const x = 44, y = 74, w = 612, h = 716;
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 30; c.shadowOffsetY = 10;
+  rr(c, x, y, w, h, 22); c.fillStyle = '#131b35'; c.fill();
+  c.restore();
+  rr(c, x, y, w, h, 22); c.strokeStyle = 'rgba(255,200,110,0.45)'; c.lineWidth = 1.5; c.stroke();
+
+  txt(c, '小 区 综 合 榜', W / 2, y + 40, 28, '#ffe2a0', 'center', '900');
+  txt(c, '按存活月数排名，同月比余钱 · 积分 = 月数 × 1000000 + 余钱（封顶 999999）', W / 2, y + 62, 11, '#9fb0d8', 'center', '500');
+  // 周期切换
+  const tabs = [['all', '总榜'], ['month', '月榜'], ['week', '周榜']];
+  tabs.forEach((t, i) => {
+    const bx = W / 2 - 150 + i * 102, by = y + 78, bw = 96, bh = 28, on = RANK.period === t[0];
+    rr(c, bx, by, bw, bh, 14); c.fillStyle = on ? 'rgba(255,190,80,0.24)' : 'rgba(22,32,62,0.9)'; c.fill();
+    c.strokeStyle = on ? '#ffcf6a' : 'rgba(92,118,190,0.45)'; c.lineWidth = on ? 2 : 1.1; c.stroke();
+    txt(c, t[1], bx + bw / 2, by + 19, 13, on ? '#ffe2a0' : '#b9c6e6', 'center', '800');
+    regBtn(bx, by, bw, bh, () => { if (RANK.period !== t[0]) { RANK.period = t[0]; RANK.list = null; RANK.my = null; RANK.myErr = ''; Snd.tick(); rankLoadList(); } }, true);
+  });
+  // 表头 + 列表
+  const lx = x + 26, lw = w - 52, ly = y + 132, rh = 32;
+  txt(c, '名次', lx + 12, ly - 8, 11, '#7f8cb3', 'left', '700');
+  txt(c, '玩家', lx + 92, ly - 8, 11, '#7f8cb3', 'left', '700');
+  txt(c, '成绩（存活月数 · 余钱）', lx + lw - 12, ly - 8, 11, '#7f8cb3', 'right', '700');
+  if (RANK.listLoading) txt(c, '榜单加载中…', W / 2, ly + 150, 14, '#9fb0d8', 'center', '600');
+  else if (RANK.listErr) txt(c, RANK.listErr, W / 2, ly + 150, 14, '#ff9a8a', 'center', '600');
+  else if (!RANK.list || !RANK.list.length) {
+    txt(c, '暂时还没有人上榜', W / 2, ly + 140, 16, '#cfe0ff', 'center', '700');
+    txt(c, '打一局，第一个成绩就能占住榜首', W / 2, ly + 164, 12, '#8fa3cf', 'center', '500');
+  } else {
+    RANK.list.slice(0, 13).forEach((it, i) => {
+      const ry = ly + i * rh, top3 = i < 3;
+      if (i % 2 === 0) { rr(c, lx, ry, lw, rh - 3, 8); c.fillStyle = 'rgba(30,44,82,0.55)'; c.fill(); }
+      txt(c, String(it.rank != null ? it.rank : i + 1), lx + 22, ry + 20, top3 ? 16 : 13.5, top3 ? ['#ffd35a', '#dfe6f5', '#e8a25c'][i] : '#9fb0d8', 'center', '800', 'mono');
+      const ax = lx + 52, ay = ry + 15, im = rankAvatar(it.avatar), ok = !!(im && im.complete && im.naturalWidth > 0);
+      c.save(); c.beginPath(); c.arc(ax, ay, 11, 0, 7); c.closePath(); c.clip();
+      if (ok) c.drawImage(im, ax - 11, ay - 11, 22, 22); else { c.fillStyle = '#2c3d6e'; c.fillRect(ax - 11, ay - 11, 22, 22); }
+      c.restore();
+      if (!ok) txt(c, String(it.nickname || '?').slice(0, 1), ax, ay + 4, 11, '#cfe0ff', 'center', '800');
+      let nm = String(it.nickname || '匿名玩家'); if (nm.length > 12) nm = nm.slice(0, 12) + '…';
+      txt(c, nm, lx + 72, ry + 20, 13, '#e8f0ff', 'left', '700');
+      txt(c, rankScoreText(it.score), lx + lw - 12, ry + 20, 12.5, '#ffe2a0', 'right', '800');
+    });
+  }
+  // 我的排名
+  const myY = y + h - 130;
+  rr(c, lx, myY, lw, 34, 10); c.fillStyle = 'rgba(10,16,34,0.85)'; c.fill();
+  c.strokeStyle = 'rgba(255,205,120,0.3)'; c.lineWidth = 1; c.stroke();
+  let myTxt;
+  if (RANK.myErr) myTxt = '我的排名：' + RANK.myErr;
+  else if (RANK.my) myTxt = '我的排名：第 ' + RANK.my.rank + ' 名 · ' + rankScoreText(RANK.my.score);
+  else myTxt = RANK.listLoading ? '我的排名：查询中…' : '我的排名：本榜暂无记录（登录 B 站账号并上榜后显示）';
+  txt(c, myTxt, lx + 14, myY + 22, 12.5, RANK.my ? '#ffe2a0' : '#8fa3cf', 'left', '700');
+  // 底部按钮：刷新 / 加入或退出 / 合上
+  const by2 = y + h - 84, bw2 = 168, bh2 = 40, gap = 12, bx0 = W / 2 - (3 * bw2 + 2 * gap) / 2;
+  drawBtn(c, bx0, by2, bw2, bh2, '刷新榜单', 'ghost', () => { rankLoadList(); Snd.click(); }, null, true);
+  if (RANK.consent === true) drawBtn(c, bx0 + bw2 + gap, by2, bw2, bh2, '退出并清空成绩', 'ghost', () => { saveRankConsent(false); Snd.tick(); }, null, true);
+  else drawBtn(c, bx0 + bw2 + gap, by2, bw2, bh2, '加入排行榜', 'gold', () => { saveRankConsent(true); rankLoadMy(); Snd.click(); }, null, true);
+  drawBtn(c, bx0 + 2 * (bw2 + gap), by2, bw2, bh2, '合上榜单', 'primary', () => { RANK.open = false; Snd.click(); }, null, true);
+  txt(c, '成绩公开显示 B 站昵称和头像 · 每人只保留最高分 · 同分先到先得', W / 2, y + h - 22, 10.5, '#7f8cb3', 'center', '500');
+}
+function initRank() {
+  RANK.avail = inToyHost();
+  if (!RANK.avail) return;
+  loadRankConsent();
+  try {
+    if (window.toy.isSupport) window.toy.isSupport('submitScore').then(ok => { if (!ok) RANK.avail = false; }).catch(() => {});
+  } catch (e) {}
 }
 
 /* ============================ 画面：小区通讯录（48 户图鉴，局外收集） ============================ */
@@ -6097,7 +6315,7 @@ function render() {
   if (VIEW.mob) { renderMob(); return; }
   ctx.setTransform(P, 0, 0, P, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (G.screen === 'title') { drawScene(ctx, G.t); drawTitle(ctx); if (G.metaOpen) drawMeta(ctx); else if (G.dirOpen) drawDir(ctx); else if (G.achOpen) drawAch(ctx); else if (G.cameoOpen) drawCameoBook(ctx); return; }
+  if (G.screen === 'title') { drawScene(ctx, G.t); drawTitle(ctx); if (G.metaOpen) drawMeta(ctx); else if (G.dirOpen) drawDir(ctx); else if (G.achOpen) drawAch(ctx); else if (G.cameoOpen) drawCameoBook(ctx); else if (RANK.open) drawRank(ctx); return; }
   drawScene(ctx, G.t);
   if (G.screen === 'play' || G.paused || G.screen === 'intro' || G.screen === 'shiftEnd') drawHUD(ctx);
   if (G.paused) { drawPause(ctx); return; }
@@ -6183,10 +6401,10 @@ function onTap(x, y) {
   Snd.init();
   for (let i = G.buttons.length - 1; i >= 0; i--) {
     const b = G.buttons[i];
-    if (G.screen === 'title' && (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen) && !b.meta) continue;     // 手册/通讯录/业绩/相册打开时，标题界面其它按钮不响应
+    if (G.screen === 'title' && (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen || RANK.open) && !b.meta) continue;     // 手册/通讯录/业绩/相册打开时，标题界面其它按钮不响应
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.fn(); return; }
   }
-  if (G.screen === 'title' && (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen)) { G.metaOpen = false; G.dirOpen = false; G.achOpen = false; G.cameoOpen = false; Snd.click(); return; }
+  if (G.screen === 'title' && (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen || RANK.open)) { G.metaOpen = false; G.dirOpen = false; G.achOpen = false; G.cameoOpen = false; RANK.open = false; Snd.click(); return; }
   if (G.paused) { G.paused = false; return; }
   if (G.screen === 'title') { beginRun(); return; }
 }
@@ -6238,7 +6456,9 @@ window.addEventListener('blur', () => { input.left = input.right = input.up = in
 /* ============================ 触控按键（v0.23：圆形半透明 / 滑指换键 / 跑开关 / 行动键随场景变字） ============================ */
 const PAD_EL = {};
 try { document.querySelectorAll('#pad button').forEach(b => { const k = b.dataset.k; (PAD_EL[k] = PAD_EL[k] || []).push(b); }); } catch (e) {}
-const TPad = { ptr: {}, label: '' };
+// v0.24：药剂键第二行小字写价格，与顶栏同源（CONFIG.potionCost）
+try { (PAD_EL.potion || []).forEach(b => { b.dataset.sub = fmtY(CONFIG.potionCost); }); } catch (e) {}
+const TPad = { ptr: {}, label: '', sub: '' };
 function padKeyDown(k) {
   if (k === 'act') { input.act = true; input.actDown = true; return; }
   if (k === 'potion') { input.potion = true; return; }
@@ -6281,7 +6501,7 @@ function actLabel() {
   if (p.state !== 'walk') return '';
   const h = G.hint || '';
   if (!h || h === HINT_CALL) return '';
-  if (h.indexOf('接快递') === 0 || h.indexOf('取外卖') === 0) return '接单';
+  if (hintIsPickup(h)) return '接单';
   if (h.indexOf('送达') === 0) return '敲门';
   if (h.indexOf('进入电梯') === 0) return '进梯';
   if (h === '电梯满了') return '';
@@ -6321,6 +6541,8 @@ function padRefresh() {
   { const els = PAD_EL.run; if (els) els.forEach(b => b.classList.toggle('on', !!input.run)); }
   const want = lab || '行动';
   if (TPad.label !== want) { TPad.label = want; const els = PAD_EL.act; if (els) els.forEach(b => { b.textContent = want; }); }
+  const wantSub = want === '接单' ? '长按接满' : '';             // v0.24：大按键第二行小字
+  if (TPad.sub !== wantSub) { TPad.sub = wantSub; const els = PAD_EL.act; if (els) els.forEach(b => { if (wantSub) b.dataset.sub = wantSub; else b.removeAttribute('data-sub'); }); }
   if (!show && TPad.ptr && Object.keys(TPad.ptr).length) padReleaseAll();
 }
 try {
@@ -6543,7 +6765,7 @@ function applyDemo() {
     G.month = 7; G.money = 3600; G.stamina = 80; G.stats = { days: 180, delivered: 161, floors: 402, income: 37100, deducted: 23500 };
     showCert();
   } else if (d === 'ending') {
-    G.month = 5; G.shift = 1; G.shiftT = 64; G.money = 430; G.stamina = 0;
+    G.month = (Q.get('type') === 'replaced') ? 13 : 5; G.shift = 1; G.shiftT = 64; G.money = 430; G.stamina = 0;
     G.stats = { days: 75, delivered: 86, floors: 231, income: 19600, deducted: 17300 };
     endGame(Q.get('type') || 'offline');
   } else if (d === 'intro') {
@@ -6558,11 +6780,19 @@ function applyDemo() {
     G.player.x = lerp(landing(4), landing(5), 0.48); G.player.y = lerp(floorY(4), floorY(5), 0.48);
     const e = G.elev; e.floor = 3; e.y = floorY(3); e.state = 'idle'; e.calls = [{ floor: 7, dest: 1, trait: 'normal', seed: 3 }];
   }
+  // v0.24：测试订单也补齐门牌号 / 门坐标，截图与真实订单一致（卡片写 803 而不是 8F）
+  G.orders.forEach((o, i) => {
+    if (o.unitNo != null) return;
+    const f = Math.max(1, Math.min(CONFIG.floors, o.deliverFloor != null ? o.deliverFloor : o.floor));
+    const u = unitAt(f, i % CONFIG.units.perFloor);
+    o.unit = u.idx; o.unitNo = u.no; o.doorX = u.x; o.arch = u.arch.key;
+  });
   // 调试 / 截图附加开关
   if (Q.get('pancake') === '1') G.pancakeOn = true;
   if (Q.get('buff') === '1') { G.buffs.elevFastT = 20; G.buffs.catSafeT = 30; G.buffs.robotFreezeT = 8; }
 }
 
+initRank();             // v0.25：在 Toy 容器里才启用排行榜
 setupCanvas();          // 先按旧色块画一版背景（贴图没加载完 / 加载失败也能玩）
 applyDemo();
 loadArt(() => buildBackground());   // 贴图到齐后用带贴图的版本重绘静态背景
