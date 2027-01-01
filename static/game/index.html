@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>小区员 · 努力活过下个月</title>
+<title>小区员 · 最后五十米</title>
+<link rel="icon" href="assets/icon_parcel.webp">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;height:100dvh;background:#05070e;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;}
@@ -54,12 +55,30 @@
     body.touch #pad .k-act[data-sub]::after{font-size:8.5px;}
     body.touch #rot{display:block;left:14px;right:auto;top:12px;text-align:left;}
   }
+  body{background:radial-gradient(ellipse at 50% 32%,#213559,#070e20 65%,#040916);}
+  body.touch:not(.padshow) #stage{align-items:center;}
+  body.touch.padshow #pad{background:linear-gradient(180deg,#111e3a,#070d1c);border-top:1px solid #273858;}
+  @media (orientation:landscape) and (max-height:520px){
+    body.touch.padshow #pad{background:none;border:0}
+  }
+  #pad .k-act{background:linear-gradient(#ffe88c,#ffb134);border-color:#fff1b0;box-shadow:0 4px 0 #94511a,0 3px 18px #ffbc3230;color:#292039;}
+  #pad .k-act.on{background:#ffcf60;}
+  #pad .k-act.dim{opacity:.65;}
+  @media(max-width:360px){
+    #pad .k-left,#pad .k-right{width:59px;height:59px}
+    #pad .k-act{width:80px;height:80px}
+    #pad .k-run{width:50px;height:50px}
+  }
+  #saveNotice{position:fixed;left:50%;bottom:env(safe-area-inset-bottom,0);transform:translateX(-50%);background:#6f1f2c;color:white;font-size:12px;z-index:12;pointer-events:none;text-align:center;width:max-content;max-width:98%}
 </style>
+<!-- v0.25：B 站 Toy 官方 JS SDK（排行榜）；本地/非 Toy 环境加载失败或不可用时不启用 -->
+
 </head>
 <body>
+<div id="saveNotice" role="status"></div>
 <div id="app">
   <div id="rot">↻ 竖屏游玩更舒服</div>
-  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="stage"><canvas id="cv" tabindex="0" aria-label="小区员游戏"></canvas></div>
   <div id="pad">
     <div class="pcol l">
       <div class="prow"><button class="k-up" data-k="up">▲</button><button class="k-down" data-k="down">▼</button></div>
@@ -141,7 +160,7 @@ const CONFIG = {
   // —— 同行（第 3 个月起，抢单 + 抢电梯）——
   rivalFromMonth: 3,
   rivalSpeed: 185,
-  rivalGrabTime: 1.4,        // 在车边抢货的用时
+  rivalGrabTime: 0.3,        // 在车边抢货的用时
   rivalWorkTime: 2.4,        // 在门口送货的用时
   expressStock: [6, 18],     // 快递车每趟带来的件数（随机区间；每次回来补货也重新随机，会被同行/机器人抢空）
   rivalClimbMul: 0.8,        // 同行爬楼用时 = 玩家用时 × 0.8
@@ -169,7 +188,6 @@ const CONFIG = {
     cartLeaveMin: 12, cartLeaveMax: 22,
     cartAwayMin: 4, cartAwayMax: 7,
     rivalGrabMax: 2,         // 外卖同行一次抢几份
-    photoTime: 0.35,         // “拍照”耗时
     // v0.10：面交顾客的四种行为（不再个个都躲你）
     behWeights: { flee: 0.28, still: 0.24, walk: 0.20, chase: 0.18, proxy: 0.10 },   // 躲人 / 低头玩手机 / 闲逛 / 迎上来 / 邻居代收（v0.11）
     twinChance: 0.25,         // 面交单里混进一个「长得像但不是本人」的路人（站在旁边，认错人没法交）
@@ -227,7 +245,6 @@ const CONFIG = {
     hitSlow: 0.08,           // 每撞坏一次，机器人速度 -8%（最多叠 3 次）
     firstHitMax: 800,        // 每局第一次撞最多赔 800，不会直接报废
     alarmDist: 130,          // 这个距离内开始滴滴报警
-    alarmFloors: 2,          // 楼梯上差几层以内也报警
     beepFar: 0.85, beepNear: 0.2,   // 滴滴间隔（远 → 近）
     damages: [
       { key: 'paint', p: 0.70, name: '蹭掉漆', amt: 200 },
@@ -281,7 +298,7 @@ const CONFIG = {
   // 门贴图 320×400（4:5），在画面里按 doorH 等比缩放；某张加载失败自动退回旧的色块画法
   art: { dir: 'assets/', ext: '.webp', doorH: 44, doorW: 44 * 0.8, doorColors: ['door_red', 'door_blue', 'door_green', 'door_yellow'] },
   // —— 1F 大堂 · 煎饼摊（偶尔出摊；便宜回体力，碳基手作）——
-  pancake: { chance: 0.55, cost: 8, stamina: 28, bonusChance: 0.2, bonus: 6, x0: 356, x1: 432, zone: 20 },
+  pancake: { fromMonth: 1, chance: 0.55, cost: 8, stamina: 28, bonusChance: 0.2, bonus: 6, x0: 356, x1: 432, zone: 20 },
   // —— 小区快讯（随机事件）：大多是好事或者只是热闹，罚款类不从这里来 ——
   events: { firstAt: 12, minGap: 14, maxGap: 22 },
   // —— v0.8：连击（连续准时送达）/ 撸猫 / 平台「奋斗者激励」——
@@ -302,7 +319,8 @@ const CONFIG = {
 
   // —— 月底账单 ——
   rentBase: 900, rentGrow: 280,         // 房租 900，每月涨 280（v0.11：后半程多几脚油门）
-  utilBase: 150, utilGrow: 40,          // 水电 150，每月涨 40
+  utilBase: 100, utilGrow: 10,
+  propertyBase: 50, propertyGrow: 30,   // 水电与物业合计仍为 150，每月涨 40
   serviceRate: 0.10,                    // 平台服务费 = 收入 10%
   uniformFee: 60,                       // 工服折旧费
   voluntaryFee: 30,                     // 自愿热爱工作证明费（可不交，下月派单变少）
@@ -321,7 +339,7 @@ const HUD_H = 96, ROOF_Y = 96, FLOOR_TOP = 112, FH = 55, GROUND_H = 78;
 const GROUND_Y = FLOOR_TOP + 12 * FH + GROUND_H;   // 112 + 660 + 78 = 850（地面层只比楼上高一点点）
 const SX = 166, SW = 96, CX = SX + SW / 2;      // 电梯井
 const COR_X0 = 262, COR_X1 = 604;               // 走廊
-const DOOR_X = 400, DOOR_W = 58, DOOR_H = 44;   // 旧版单门常量：同行送货 / 没有门牌号的测试订单用
+const DOOR_X = 400;   // 没有门牌号的测试订单用
 const UNIT_X = CONFIG.units.doorX;              // 每层 4 扇门
 const UNIT_DW = CONFIG.units.doorW, UNIT_DH = CONFIG.units.doorH;
 const TRUCK_ZONE = 92;                         // 快递车接单区（x < 92）
@@ -441,7 +459,61 @@ function buildUnits() {
   }
   return units;
 }
-let UNITS = buildUnits();
+// 局外数据用一个快照提交。首次从旧键迁移，保留旧键供早期版本和工具读取。
+const PROFILE_KEY = 'xqy_profile_v2';
+const previewOnly = false;
+let profileRaw = null, lockedProfile = false, savedProfile = null;
+function saveWarning(message) {
+  const el = document.getElementById('saveNotice');
+  if (el) el.textContent = message;
+}
+function readProgress(key) {
+  try { return savedProfile && savedProfile[key] != null ? JSON.stringify(savedProfile[key]) : localStorage.getItem(key); }
+  catch (err) { saveWarning('本机存储不可用 · 关闭页面后进度可能丢失'); return null; }
+}
+try {
+  profileRaw = localStorage.getItem(PROFILE_KEY);
+  if (profileRaw) {
+    savedProfile = JSON.parse(profileRaw);
+    if (!savedProfile || !savedProfile.xqy_training_v1 || !savedProfile.xqy_directory_v1 || !savedProfile.xqy_achieve_v1 || !savedProfile.xqy_cameo_v1) throw Error('profile');
+  }
+} catch (err) {
+  lockedProfile = true; savedProfile = null;
+  saveWarning('进度读取失败 · 已保护旧档，本次进度暂不保存');
+}
+function restoreUnits() {
+  const units = buildUnits(), keys = savedProfile && savedProfile.homes;
+  if (Array.isArray(keys) && keys.length === units.length && keys.every(k => ARCH_MAP[k]) &&
+      keys.filter(k => k === 'vacant').length === CONFIG.units.vacantSlots) {
+    units.forEach((u,i) => { u.arch = ARCH_MAP[keys[i]]; u.rtype = resTypeFor(keys[i], u.no); });
+  }
+  return units;
+}
+let UNITS = restoreUnits();
+function saveProgress() {
+  if (previewOnly || lockedProfile) return;
+  try {
+    if (localStorage.getItem(PROFILE_KEY) !== profileRaw) {
+      lockedProfile = true;
+      saveWarning('另一页已更新进度 · 本页停止保存，请刷新后再玩');
+      return;
+    }
+    const data = { [META_KEY]: META, [DIR_KEY]: DIRECTORY, [ACH_KEY]: ACH, [CAMEO_KEY]: CAMEO_BOOK,
+      homes: UNITS.map(u => u.arch.key) };
+    const next = JSON.stringify(data);
+    if (next === profileRaw) { saveWarning(''); return; }
+    localStorage.setItem(PROFILE_KEY, next);
+    profileRaw = next;
+    const previous = savedProfile;
+    savedProfile = JSON.parse(next);
+    saveWarning('');
+    for (const key of [META_KEY, DIR_KEY, ACH_KEY, CAMEO_KEY]) {
+      if (!previous || JSON.stringify(previous[key]) !== JSON.stringify(data[key])) {
+        try { localStorage.setItem(key, JSON.stringify(data[key])); } catch (e) { /* 主快照已写入 */ }
+      }
+    }
+  } catch (err) { saveWarning('进度尚未保存 · 请检查本机存储空间及权限'); }
+}
 function unitAt(f, i) { return UNITS[(f - 1) * CONFIG.units.perFloor + i]; }
 function unitAtX(f, x) { let hit = null; for (const u of UNITS) if (u.floor === f && Math.abs(u.x - x) <= UNIT_DW / 2) hit = u; return hit; }
 function archOfOrder(o) { return o && o.arch ? (ARCH_MAP[o.arch] || null) : null; }
@@ -719,7 +791,7 @@ let bgCanvas = null;
 
 /* ============================ 贴图（v0.12：美术第一批「门 + 楼道物件」） ============================ */
 const ART = {};                 // name -> HTMLImageElement（只存加载成功的）
-const ART_FILES = ['door_red', 'door_blue', 'door_green', 'door_yellow', 'door_vacant',
+const ART_FILES = ['lastmile', 'sky', 'door_red', 'door_blue', 'door_green', 'door_yellow', 'door_vacant',
   'prop_barber', 'prop_cat', 'prop_ball', 'prop_ringlight', 'prop_takeout', 'prop_stool',
   'prop_guitar', 'prop_box', 'prop_plant', 'prop_extinguisher', 'prop_picture', 'prop_notice',
   // 第二批（上）：主角 / 机器人 / 两辆车 / 电梯轿厢
@@ -796,23 +868,23 @@ function loadPartner() {
   try { const v = parseInt(localStorage.getItem('xqy_partner') || '', 10); return (isFinite(v) && v >= 1000) ? v : 1024; }
   catch (e) { return 1024; }
 }
-function savePartner(n) { try { localStorage.setItem('xqy_partner', String(n)); } catch (e) {} }
+function savePartner(n) { if (previewOnly || lockedProfile) return; try { localStorage.setItem('xqy_partner', String(n)); } catch (e) { saveWarning('本机存储不可用 · 工号未保存'); } }
 
 /* ============================ 局外养成：前员工手册（v0.8） ============================ */
 // 每付清 1 个月账单（=活过这个月）→ +1 培训点，永久累计（localStorage，换伙伴不清空）。
 // 培训点在标题界面分配：5 项技能 × 每项 3 级，上限低（共 15 点），只是让上一局的经验有个交代。
 const META_KEY = 'xqy_training_v1';
 const SKILLS = [
-  { key: 'vit',    name: '铁肺',     max: 3, fmt: lv => '体力上限 +' + (8 * lv) + '/级（现 +' + (8 * lv) + '）' },
+  { key: 'vit',    name: '铁肺',     max: 3, fmt: lv => '体力上限 +8/级（现 +' + (8 * lv) + '）' },
   { key: 'climb',  name: '省力',     max: 3, fmt: lv => '爬楼耗体力 -15%/级（现 -' + (15 * lv) + '%）' },
-  { key: 'run',    name: '耐力',     max: 3, fmt: lv => '跑步耗体力 -35%/级（现 -' + (35 * lv) + '%）' },
+  { key: 'run',    name: '耐力',     max: 3, fmt: lv => '跑步耗体力 -35%/级（现 -' + Math.min(100, 35 * lv) + '%）' },
   { key: 'charm',  name: '会来事',   max: 3, fmt: lv => '好评率 +20%/级（现 +' + (20 * lv) + '%）' },
   { key: 'stride', name: '熟门熟路', max: 3, fmt: lv => '走路速度 +5%/级（现 +' + (5 * lv) + '%）' },
 ];
 function loadMeta() {
   const base = { points: 0, total: 0, lv: { vit: 0, climb: 0, run: 0, charm: 0, stride: 0 } };
   try {
-    const o = JSON.parse(localStorage.getItem(META_KEY) || 'null');
+    const o = JSON.parse(readProgress(META_KEY) || 'null');
     if (o && typeof o === 'object') {
       base.points = Math.max(0, o.points | 0); base.total = Math.max(0, o.total | 0);
       for (const s of SKILLS) base.lv[s.key] = clamp((o.lv && o.lv[s.key]) | 0, 0, s.max);
@@ -821,7 +893,7 @@ function loadMeta() {
   return base;
 }
 let META = loadMeta();
-function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
+function saveMeta() { saveProgress(); }
 function grantTrainingPoint(n) { META.points += n; META.total += n; saveMeta(); }
 function skillUp(key) {
   const s = SKILLS.find(x => x.key === key);
@@ -836,7 +908,7 @@ function skillDown(key) {
 function skLv(key) { return (META.lv && META.lv[key]) || 0; }
 function staminaCap() { return CONFIG.staminaMax + 8 * skLv('vit'); }
 function climbCostMul() { return 1 - 0.15 * skLv('climb'); }
-function runDrainMul() { return 1 - 0.35 * skLv('run'); }
+function runDrainMul() { return Math.max(0, 1 - 0.35 * skLv('run')); }
 function praiseMulMeta() { return 1 + 0.20 * skLv('charm'); }
 function walkMulMeta() { return 1 + 0.05 * skLv('stride'); }
 function metaSummary() {
@@ -850,27 +922,27 @@ const DIR_KEY = 'xqy_directory_v1';
 function loadDir() {
   const base = { seen: [], bonus: false };
   try {
-    const o = JSON.parse(localStorage.getItem(DIR_KEY) || 'null');
+    const o = JSON.parse(readProgress(DIR_KEY) || 'null');
     const max = CONFIG.floors * CONFIG.units.perFloor;
-    if (o && Array.isArray(o.seen)) { base.seen = o.seen.filter(n => typeof n === 'number' && n >= 0 && n < max); base.bonus = !!o.bonus; }
+    if (o && Array.isArray(o.seen)) { base.seen = [...new Set(o.seen.filter(n => Number.isInteger(n) && n >= 0 && n < max))]; base.bonus = !!o.bonus; }
   } catch (e) {}
   return base;
 }
 let DIRECTORY = loadDir();
-function saveDir() { try { localStorage.setItem(DIR_KEY, JSON.stringify(DIRECTORY)); } catch (e) {} }
+function saveDir() { saveProgress(); }
 function dirHas(idx) { return DIRECTORY.seen.indexOf(idx) >= 0; }
 function dirCount() { return DIRECTORY.seen.length; }
 function discoverUnit(idx) {
   if (idx == null || idx < 0 || idx >= UNITS.length || dirHas(idx)) return false;
-  DIRECTORY.seen.push(idx); saveDir();
+  DIRECTORY.seen.push(idx);
   const u = UNITS[idx], total = UNITS.length;
   toastOnce('【小区通讯录 +1】' + u.no + ' ' + u.arch.name + '：' + ((u.arch.lines && u.arch.lines[0]) || '……'), '小区');
   if (Snd.reviewGood) Snd.reviewGood();
   if (dirCount() >= total && !DIRECTORY.bonus) {
-    DIRECTORY.bonus = true; saveDir(); grantTrainingPoint(1);
+    DIRECTORY.bonus = true; grantTrainingPoint(1);
     toast('【小区通讯录】48 户全部集齐！平台授予您「小区通」称号，并奖励 1 点培训点（奖状工本费另计）。', '小区');
   }
-  checkAch();
+  checkAch(); saveDir();
   return true;
 }
 
@@ -906,11 +978,11 @@ function cameoEffDesc(k) { return CAMEO_EFF_DESC[k] || ''; }
 const CAMEO_KEY = 'xqy_cameo_v1';
 function loadCameoBook() {
   const base = { seen: {} };
-  try { const o = JSON.parse(localStorage.getItem(CAMEO_KEY) || 'null'); if (o && o.seen && typeof o.seen === 'object') base.seen = o.seen; } catch (e) {}
+  try { const o = JSON.parse(readProgress(CAMEO_KEY) || 'null'); if (o && o.seen && typeof o.seen === 'object') base.seen = o.seen; } catch (e) {}
   return base;
 }
 let CAMEO_BOOK = loadCameoBook();
-function saveCameoBook() { try { localStorage.setItem(CAMEO_KEY, JSON.stringify(CAMEO_BOOK)); } catch (e) {} }
+function saveCameoBook() { saveProgress(); }
 function cameoMet(key) { return (CAMEO_BOOK.seen[key] || 0) > 0; }
 function cameoMetCount() { let n = 0; for (const c of CAMEOS) if (cameoMet(c.key)) n++; return n; }
 
@@ -956,23 +1028,23 @@ const ACHIEVEMENTS = [
   { key: 'cameo5',  name: '猫娘计划',     desc: '遇见过全部 5 位猫娘计划成员',   goal: 5,   pt: 1, get: () => cameoMetCount() },
 ];
 function loadAch() {
-  const base = { un: {}, totals: { delivered: 0, errands: 0, shooed: 0, calls: 0, bestCombo: 0, maxMonth: 1, human: 0 } };
+  const base = { un: {}, totals: { delivered: 0, errands: 0, shooed: 0, calls: 0, bestCombo: 0, maxMonth: 0, human: 0 } };
   try {
-    const o = JSON.parse(localStorage.getItem(ACH_KEY) || 'null');
+    const o = JSON.parse(readProgress(ACH_KEY) || 'null');
     if (o && typeof o === 'object') { base.un = o.un || {}; Object.assign(base.totals, o.totals || {}); }
   } catch (e) {}
   return base;
 }
 let ACH = loadAch();
-function saveAch() { try { localStorage.setItem(ACH_KEY, JSON.stringify(ACH)); } catch (e) {} }
+function saveAch() { saveProgress(); }
 function achProgress(a) { let v = 0; try { v = a.get(ACH.totals) || 0; } catch (e) {} return Math.min(v, a.goal); }
 function achCount() { let n = 0; for (const a of ACHIEVEMENTS) if (ACH.un[a.key]) n++; return n; }
 function checkAch() {
   for (const a of ACHIEVEMENTS) {
     if (ACH.un[a.key]) continue;
     if (achProgress(a) >= a.goal) {
-      ACH.un[a.key] = true; saveAch();
-      if (a.pt > 0) grantTrainingPoint(a.pt);
+      ACH.un[a.key] = true;
+      if (a.pt > 0) grantTrainingPoint(a.pt); else saveAch();
       const msg = '【业绩档案·解锁】' + a.name + '：' + a.desc + (a.pt > 0 ? '（奖励 ' + a.pt + ' 培训点）' : '') + ' 平台为您鼓掌（掌声由 AI 合成）。';
       if (G.screen === 'play' && !G.paused) toast(msg, '小区');
       else { if (!G.achPending) G.achPending = []; G.achPending.push(msg); }
@@ -980,8 +1052,8 @@ function checkAch() {
     }
   }
 }
-function bumpAch(key, add) { ACH.totals[key] = (ACH.totals[key] || 0) + (add || 1); saveAch(); checkAch(); }
-function maxAch(key, v) { if (v > (ACH.totals[key] || 0)) { ACH.totals[key] = v; saveAch(); checkAch(); } }
+function bumpAch(key, add) { ACH.totals[key] = (ACH.totals[key] || 0) + (add || 1); checkAch(); saveAch(); }
+function maxAch(key, v) { if (v > (ACH.totals[key] || 0)) { ACH.totals[key] = v; checkAch(); saveAch(); } }
 
 function makeElev() {
   return {
@@ -1000,6 +1072,8 @@ function freshState(no) {
   return {
     screen: 'title', t: 0, paused: false, muted: false, quitArm: 0,
     partnerNo: no,
+    route: 'neighbors', stamps: 0, samples: 0, contract: null, monthAid: 0,
+    bursts: [], banner: null,
     month: 1, shift: 1, carryMax: CONFIG.maxOrders, volPenaltyNext: false,
     money: CONFIG.startMoney, stamina: CONFIG.staminaMax,
     shiftT: CONFIG.shiftTime,
@@ -1048,11 +1122,12 @@ function floatText(x, y, text, color) {
   G.floats.push({ x, y, text, color, t: 0, life: 0.95 });
 }
 function updateEffects(dt) {
+  if (G.banner && (G.banner.t += dt) > 3.4) G.banner = null;
+  for (let i = G.bursts.length - 1; i >= 0; i--) if ((G.bursts[i].t += dt) > 0.58) G.bursts.splice(i,1);
   for (let i = G.toasts.length - 1; i >= 0; i--) { G.toasts[i].t += dt; if (G.toasts[i].t > G.toasts[i].life) G.toasts.splice(i, 1); }
   for (let i = G.floats.length - 1; i >= 0; i--) { G.floats[i].t += dt; if (G.floats[i].t > G.floats[i].life) G.floats.splice(i, 1); }
   if (G.bubble) { G.bubble.t += dt; if (G.bubble.t > BUBBLE_LIFE) G.bubble = null; }
   if (G.review) { G.review.t += dt; if (G.review.t > G.review.life) G.review = null; }
-  if (G.cat) { G.cat.t += dt; if (G.cat.t > 1.3) G.cat = null; }
 }
 
 /* ============================ 流程 ============================ */
@@ -1095,14 +1170,14 @@ const TIP_FNS = [
   () => '撞坏机器人：70% 蹭掉漆 200、25% 坏零件 800、5% 整机报废 88888 直接出局。每局第一次撞最多赔 800。',
   () => '体力归零，或者月底交不起账单，就得换下一位伙伴了。',
   () => '每层 4 户、共 48 户：订单上的门牌号（比如 302）就是该层 2 号门，门上的圆形徽章和订单小票的色条是同一户。',
-  () => '1F 大堂的煎饼摊不是天天出摊：遇上就花 ' + fmtY(CONFIG.pancake.cost) + ' 买一套，回 ' + CONFIG.pancake.stamina + ' 体力（偶尔还多送个蛋），比体力药剂划算。',
+  () => '大堂的煎饼摊偶尔出摊：遇上就花 ' + fmtY(pancakeCost()) + ' 买一套，回 ' + pancakeGain() + ' 体力（偶尔还多送个蛋），比体力药剂划算。',
   () => '各户都有脾气：主播爱点外卖还爱打赏，程序员专买大件，独居老人走得慢、塞苹果，理发店老板每班第一次会请你剪头。',
   () => '橙色「小区」快讯不是平台罚单：红包、补贴、电梯保养、机器人死机、猫吃饱了……都是好事或者只是好笑。',
   () => '连续准时送达会累计「连击」：每满 ' + CONFIG.combo.every + ' 单发一档奋斗者连击补贴，超时或被猫叼走外卖就清零。',
   () => '每班送达 ' + CONFIG.shiftBonus.t1.at + ' / ' + CONFIG.shiftBonus.t2.at + ' / ' + CONFIG.shiftBonus.t3.at + ' 单，下班时分别有 ' + CONFIG.shiftBonus.t1.amt + ' / ' + CONFIG.shiftBonus.t2.amt + ' / ' + CONFIG.shiftBonus.t3.amt + ' 元「奋斗者激励」——平台难得主动发钱。',
   () => '猫奴家门口蹲着猫：每班可以撸一次，体力 +' + CONFIG.pet.gain + '。猫是这栋楼里少数不催单的住户。',
   () => '每付清一个月账单（活过这个月），《前员工手册》+1 培训点，永久保留；以后回到标题界面就能给下一位伙伴加点。',
-  () => '代购单（左侧小卡片）：邻居喊你从 1F 煎饼摊带一套上楼。先去摊位按「行动」——这一份会自动记到代购单上，送到对应门牌拿跑腿费；超时就作废。',
+  () => '代购单（左侧小卡片）：邻居喊你从大堂带煎饼上楼。去摊位按「行动」打包，送到对应门牌拿跑腿费；超时就作废。',
   () => '开工前可以选「今日目标」：轻松 / 标准 / 冲刺，本班送达达标，下班额外发奖金；完不成不罚钱。键盘 1 / 2 / 3 也能选。',
   () => '第 2 个月起，平台每月送你一条「新规」（开场卡片上会写明）：有的给你发钱，有的给你添堵——每月只有一条，看清再干。',
   () => '每给一户送成一次单，标题界面的《小区通讯录》就点亮一户；48 户全点亮有额外奖励。',
@@ -1111,24 +1186,30 @@ const TIP_FNS = [
   () => '楼里偶尔会来一位「猫娘计划」的彩蛋角色（紫色小牌的快讯）：赶过去靠近按「行动」打个招呼。修 bug、藏宝箱、多拎两件、挡霉运、省体力——每人给一样别处没有的好处。',
   () => '标题第 4 个按钮是「彩蛋相册」：遇见过的成员都会记下来，5 位全遇见送 1 点培训点。没见过的会优先来。',
   () => '悠怡的宝箱只留 ' + CONFIG.cameo.chestTime + ' 秒：她会告诉你楼层，宝箱在两扇门之间的走廊中段，会发光，还能开出「勇者徽章」（本班时限 +' + CONFIG.cameo.chestTimeBonus + ' 秒）。',
-  () => '第 ' + CONFIG.locker.fromMonth + ' 个月起，1F 大堂有了智能快递柜：把要上楼的快递单 / 门口外卖单拿去「投柜」，柜机代送、当场结算（每班 ' + CONFIG.locker.maxPerShift + ' 单，每单 ' + Math.round(CONFIG.locker.payPct * 100) + ' 折）。急单救场用。',
+  () => '第 ' + CONFIG.locker.fromMonth + ' 个月起，大堂有智能快递柜。普通快递、门口外卖可投柜代送，每班限 ' + CONFIG.locker.maxPerShift + ' 单，按 ' + Math.round(CONFIG.locker.payPct * 10) + ' 折结算。',
   () => '第 ' + CONFIG.special.fromMonth + ' 个月起，每月有一班是「特别班」：爆单日（货多单价高、时限短）、乔迁日（重物多、更贵）、业主开放日（好评更多、打赏更高）。开场会提示哪一班。',
-  () => '第 ' + CONFIG.vip.fromMonth + ' 个月起会刷出 VIP 业主单（金色小票、角标 V）：单价 2 倍，但时限只有 ' + CONFIG.vip.deadline + ' 秒、必须本人面交，超时罚款翻倍。',
+  () => '第 ' + CONFIG.vip.fromMonth + ' 个月起有 VIP 金色小票：快递送门口，外卖交本人，不可投柜。双倍单价，限时 ' + CONFIG.vip.deadline + ' 秒，超时罚款翻倍。',
   () => '第 ' + CONFIG.leader.fromMonth + ' 个月起有「社区达人榜」：一个月的送达单数超过同行合计（含硅基机器人），月底发 ' + CONFIG.leader.bonus + ' 元奖金。',
 ];
 function pickTip() { return pickBag(TIP_FNS)(); }
 
 function beginRun() {
   RANK.run = null; RANK.my = null; RANK.myErr = '';
+  saveProgress();
   const no = loadPartner();
   savePartner(no + 1);
-  G = freshState(no);
+  G = Object.assign(freshState(no), { muted: G.muted });
   G.screen = 'intro';
   G.introTip = '先去小区门口找快递车接单，再坐电梯或爬楼梯上楼，走到订单门牌对应的那扇门（徽章同色）送达。每层 4 户，别敲错门。';
   G.mealIdx = 0;
   Snd.click();
 }
 function restart() { beginRun(); }
+function backToTitle() {
+  G = Object.assign(freshState(loadPartner()), { muted: G.muted });
+  RANK.open = false; RANK.run = null;
+  Snd.click();
+}
 
 // 选餐（班前）：不吃 0 元→体力 60；馒头 1 元→80；盒饭 3 元→100
 function mealIndexAffordable() {
@@ -1144,7 +1225,78 @@ function cycleMeal(d) {
     if (meals[i].cost <= G.money + 1e-9) { G.mealIdx = i; Snd.tick(); return; }
   }
 }
+// 「最后五十米」：空房门口是住户自己办的寄存点。只有亲自去过才算帮忙。
+const NEIGHBOR_NOTES = [
+  ['旧工牌', '工牌已经刷不开门了。背面的全家福还要。'],
+  ['备用钥匙', '门锁升级了。奶奶的脸不在家庭套餐里。'],
+  ['一盆薄荷', '阳台算进了房租。花先寄在楼道吧。'],
+  ['手写食谱', '炒菜机停服了。今晚试试外婆的办法。'],
+  ['小号雨衣', '校车不再配司机。他说想自己走回家。'],
+  ['半本练习册', '老师走的那天，最后一道题还没讲完。'],
+  ['猫粮', '猫没搬。每晚七点还在老地方等他。'],
+  ['修鞋工具', '旧铺子改成了充电站。大爷在楼梯口出摊。'],
+  ['一张唱片', '平台下架了爸爸的声音，还好家里有一张。'],
+  ['两副碗筷', '空房里摆起了长桌。谁下班早，谁先煮饭。'],
+  ['招工启事', '写着「招一个人」。下面有三十七个电话号码。'],
+  ['一把新钥匙', '钥匙上刻的是你的名字。这回没写工号。'],
+];
+const DISPATCH = [
+  '全城配送已实现无人化。请剩余人员准时打卡。',
+  '本月起，电梯按次折旧。楼梯正在申请同等待遇。',
+  '新来的同行是你上一份工作的主管。他说别叫他经理了。',
+  '外卖车没有味觉。顾客坚持，要一个尝得出辣的人来送。',
+  '新同事不用吃饭。午休时间已折算为它的竞争优势。',
+  '恭喜你工作满半年。系统正尝试理解你为什么还在。',
+  '快递柜替你爬楼，顺便拿走四成工资。它说这是友情价。',
+  '避暑补贴已发放至服务器机房。请勿在出风口逗留。',
+  '全楼通过了无人物业验收。验收单等你拿去签字。',
+  '本月评选最勤劳员工。充电时间不计入机器人工时。',
+  '尊贵业主可以选真人送货。人类服务现已成为奢侈品。',
+  '请妥善交接工作。接替你的同事已看过你的全部录像。'
+];
+function contractOffer() {
+  const boxes = UNITS.filter(u => u.arch.key === 'vacant');
+  const turn = (G.month - 1) * CONFIG.shiftsPerMonth + G.shift - 1;
+  return { box: boxes[turn % boxes.length], note: NEIGHBOR_NOTES[G.month - 1],
+    cash: 90 + 10 * G.month, need: G.shift === 1 ? 3 : 4, aid: G.shift === 1 ? '水壶' : '借时' };
+}
+function contractAtDoor() {
+  const job = G.contract, p = G.player;
+  return job && !job.done && job.route === 'neighbors' && p.state === 'walk' &&
+    p.floor === job.box.floor && Math.abs(p.x - job.box.x) <= CONFIG.units.deliverDist;
+}
+function completeFavor() {
+  if (!contractAtDoor()) return;
+  const job = G.contract;
+  job.done = true; G.stamps++; G.monthAid += 35;
+  discoverUnit(job.box.idx);
+  const drink = job.aid === '水壶';
+  const gain = Math.min(32, staminaCap() - G.stamina);
+  if (drink) G.stamina += gain;
+  else {
+    for (const o of G.orders) { o.tMax = (o.tMax || o.tLeft) + 12; o.tLeft += 12; }
+    if (G.errand) { G.errand.tLeft += 12; G.errand.tMax += 12; }
+    G.buffs.extraT += 12;
+  }
+  celebrate('街坊签名 ×' + G.stamps + '  ·  ' + (drink ? '体力 +' + Math.round(gain) : '本班订单宽限 12 秒'), '#73ffd2');
+  toast(job.note[1] + '  互助金抵本月房租 ¥35。', '邻里');
+}
+function trainRobot() {
+  const job = G.contract;
+  if (!job || job.done || job.route !== 'platform' || ++job.count < job.need) return;
+  job.done = true; G.samples++; addIncome(job.cash);
+  celebrate('示范费 +' + fmtY(job.cash) + '  ·  数据已上传', '#ffd571');
+  toast('机器人学会了你的抄近路技巧。下班后推送更新。感谢你教会它如何替代你。', '平台');
+}
+function celebrate(text, color) {
+  G.banner = { text, color, t: 0 };
+  G.bursts.push({ x:G.player.x, y:G.player.y - 20, t:0, color });
+  Snd.reviewGood();
+}
 function startShift() {
+  G.contract = { ...contractOffer(), route:G.route, done:false, count:0 };
+  G.robotBoost = Math.min(30, G.samples * 2);
+  G.bursts = []; G.banner = null;
   // 班前餐：当场付钱，体力从餐后对应的值开始
   const meals = CONFIG.meals, mi = mealIndexAffordable(), meal = meals[mi];
   G.mealIdx = mi;
@@ -1159,7 +1311,7 @@ function startShift() {
   G.orders = [];
   G.elev = makeElev();
   G.npcT = 3; G.pantT = 0; G.lowWarned = false;
-  G.player = { x: 104, y: GROUND_Y, floor: 0, facing: 1, state: 'walk', walkT: 0, cyc: 0, climb: null, collapse: false };
+  G.player = { x: TRUCK_ZONE - 6, y: GROUND_Y, floor: 0, facing: 1, state: 'walk', walkT: 0, cyc: 0, climb: null, collapse: false };
   const gl = CONFIG.goals[G.goalIdx] || CONFIG.goals[1];
   G.shiftStats = { delivered: 0, income: 0, overtime: 0, abandoned: 0, good: 0, bad: 0, tips: 0, robotFee: 0, bonus: 0, comboBonus: 0, errands: 0, goalIdx: G.goalIdx, goalAt: gl.at, goalAmt: gl.amt, goalHit: false, goalPay: 0 };
   G.floats = []; G.toasts = []; G.bubble = null; G.cartBubble = null; G.hint = ''; G.buttons.length = 0; G.flash = 0;
@@ -1206,18 +1358,18 @@ function startShift() {
   if (G.shift === 1 && G.month === CONFIG.kidFromMonth) toast('亲爱的伙伴：暑假到了，熊孩子出没，见梯就按亮每一层——连机器人也一起困在里面。');
   if (G.shift === 1 && G.month === CONFIG.robot.fromMonth) toast('亲爱的伙伴：新机型已支持上楼，全场 1 台，快递外卖都拿，速度是您的 1.3 倍。感谢您的过渡性贡献。');
   if (G.shift === 1 && G.month === CONFIG.robot.fromMonth) toast('提醒：机器人靠近会滴滴响、亮黄灯。只有跑着撞上才算事故——走路、站着都没事。');
-  if (G.month === 1 && G.shift === 1) toast('亲爱的伙伴：走到门口车上，按「行动」接单；按住 ' + (TOUCH ? '「跑」' : 'Shift') + ' 可以跑起来。');
-  if (G.shift === 1 && G.month === 1) toast('本小区每层 4 户、共 48 户：门牌和门口的招牌写着各家是谁，订单也会写清送到哪一户。', '小区');
-  if (G.pancakeOn) toast('1F 大堂今天出摊了：煎饼果子 ' + fmtY(CONFIG.pancake.cost) + '，回 ' + CONFIG.pancake.stamina + ' 体力。摊主说：AI 摊不出这口锅气。', '小区');
+  if (G.pancakeOn) toast('大堂今天出摊了：煎饼果子 ' + fmtY(pancakeCost()) + '，回 ' + pancakeGain() + ' 体力。摊主说：AI 摊不出这口锅气。', '小区');
   if (G.shift === 1 && G.rule) toast('本月新规《' + G.rule.name + '》：' + G.rule.desc);
   // v0.20：7~12 月的月度里程碑提示
-  if (G.shift === 1 && G.month === CONFIG.locker.fromMonth) toast('亲爱的伙伴：1F 大堂（原绿植处）装上了智能快递柜——要上楼的快递单、门口外卖单可以拿去「投柜」让柜机代送：每班限 ' + CONFIG.locker.maxPerShift + ' 单，每单按 ' + Math.round(CONFIG.locker.payPct * 100) + ' 折结算。', '小区');
+  if (G.shift === 1 && G.month === CONFIG.locker.fromMonth) toast('大堂右侧装上了智能快递柜：普通快递、门口外卖可投柜代送。每班限 ' + CONFIG.locker.maxPerShift + ' 单，每单按 ' + Math.round(CONFIG.locker.payPct * 10) + ' 折结算。', '小区');
   if (G.shift === 1 && G.month === CONFIG.eliteFromMonth) toast('亲爱的伙伴：同行里出了个「跑腿王」——手更快、腿更利索，还会抢重货。祝您好运。', '小区');
   if (G.shift === 1 && G.month === CONFIG.leader.fromMonth) toast('亲爱的伙伴：本月起小区办「社区达人榜」——月度送达单数超过同行合计，月底发奖金 ' + fmtY(CONFIG.leader.bonus) + '。', '小区');
-  if (G.shift === 1 && G.month === CONFIG.vip.fromMonth) toast('亲爱的伙伴：本月起出现 VIP 业主单（金色小票）：单价 2 倍、必须本人面交，时限只有 ' + CONFIG.vip.deadline + ' 秒，超时罚款也翻倍。', '小区');
-  if (G.shift === 1 && G.month === CONFIG.endMonth) toast('亲爱的伙伴：最后一个月了——结清本月账单后有年终奖：全年送达单数 × ' + fmtY(CONFIG.yearEnd.perOrder) + '。站好最后一班岗。', '小区');
+  if (G.shift === 1 && G.month === CONFIG.vip.fromMonth) toast('VIP 金色小票：快递送门口，外卖交本人，不可投柜。限时 ' + CONFIG.vip.deadline + ' 秒，单价和超时罚款翻倍。', '小区');
+  if (G.shift === 1 && G.month === CONFIG.endMonth) toast('亲爱的伙伴：最后一个月了——年终奖直接抵扣本月账单：全年送达单数 × ' + fmtY(CONFIG.yearEnd.perOrder) + '。站好最后一班岗。', '小区');
   if (specialOn()) toast('【特别班 · ' + SPECIAL_INFO[G.special].name + '】' + SPECIAL_INFO[G.special].desc, '小区');
   if (G.achPending && G.achPending.length) { for (const m of G.achPending) toast(m, '小区'); G.achPending = []; }
+  if (G.month === 1 && G.shift === 1) toast(TOUCH?'先长按右下角「接单」装满。然后向右走到电梯，进梯后用上下键选层。':'车边长按空格接满。往右走到电梯口，空格进梯，上下选层。','带教');
+  G.hint=computeHint();
 }
 
 function endShift() {
@@ -1231,7 +1383,6 @@ function endShift() {
   if (bonus > 0) addIncome(bonus);
   // 今日目标（开局三选一）：送达达标发奖金；没达成就没有，不罚
   if (delN >= G.shiftStats.goalAt) { G.shiftStats.goalHit = true; G.shiftStats.goalPay = G.shiftStats.goalAmt; addIncome(G.shiftStats.goalAmt); }
-  G.orders.forEach(cleanOrderSideEffects);
   G.orders = [];
   G.rivals = [];
   G.toasts = []; G.bubble = null; G.cartBubble = null; G.hint = ''; G.floats = []; G.flash = 0; G.review = null; G.cat = null;
@@ -1243,6 +1394,8 @@ function endShift() {
   Snd.payOk();
 }
 function shiftEndContinue() {
+  if (G.screen!=='shiftEnd') return;
+  G.buttons.length=0;
   if (G.shift >= CONFIG.shiftsPerMonth) { makeBill(); G.screen = 'bill'; return; }
   G.shift += 1;
   G.screen = 'intro';
@@ -1252,6 +1405,8 @@ function shiftEndContinue() {
 
 function endGame(key) {
   if (G.screen === 'ending') return;
+  if (key === 'replaced' && G.stamps >= 12) key = 'neighbors';
+  else if (key === 'replaced' && G.samples >= 12) key = 'trainer';
   if (key === 'offline' || key === 'quit') {
     if (G.screen === 'play') G.stats.days += Math.floor(CONFIG.shiftDays * (1 - G.shiftT / CONFIG.shiftTime));
   }
@@ -1278,7 +1433,7 @@ function useLocker() {
     o.pay = Math.max(1, Math.round(o.pay * L.payPct));                   // 柜机代送：打 6 折
     finishOrder(i, 'locker'); n++; G.lockUses = (G.lockUses || 0) + 1;
   }
-  toast('智能快递柜「滴」了一声：' + n + ' 单已投柜，由柜机代送上楼（每单按 ' + Math.round(L.payPct * 100) + ' 折结算）。', '小区');
+  toast('智能快递柜「滴」了一声：' + n + ' 单已投柜，由柜机代送上楼（每单按 ' + Math.round(L.payPct * 10) + ' 折结算）。', '小区');
   Snd.ding();
 }
 function specialOn() { return !!(G.special && G.shift === G.specialShift); }
@@ -1286,7 +1441,7 @@ function specialIs(k) { return specialOn() && G.special === k; }
 function lockerZone(x) { return Math.abs(x - CONFIG.locker.x) <= CONFIG.locker.zone; }
 function lockerEligible() {
   const idxs = [];
-  G.orders.forEach((o, i) => { if (o.deliverFloor >= 1 && (o.kind === 'express' || (o.kind === 'food' && o.mode === 'drop'))) idxs.push(i); });
+  G.orders.forEach((o, i) => { if (!o.vip && o.deliverFloor >= 1 && (o.kind === 'express' || (o.kind === 'food' && o.mode === 'drop'))) idxs.push(i); });
   return idxs;
 }
 
@@ -1429,8 +1584,6 @@ function updateHoldPickup(dt) {
   G.pickNextT = CONFIG.holdPickEvery;
   if (kind === 'express') pickupExpress(); else pickupFood();
 }
-// 订单没了（超时 / 被猫叼走）：槽位按品类现算，自动空出来，无需额外清理
-function cleanOrderSideEffects(o) {}
 function addIncome(amt) {
   G.money = r1(G.money + amt);
   G.stats.income = r1(G.stats.income + amt); G.monthIncome = r1(G.monthIncome + amt);
@@ -1461,6 +1614,10 @@ function finishOrder(idx, how, fx) {
   addCombo(o, f, ax);
   if (o.unit != null) discoverUnit(o.unit);
   bumpAch('delivered', 1);
+  if (how !== 'locker') {
+    G.bursts.push({x:ax,y:fy-24,t:0,color:o.vip ? '#ffcd41' : '#fff7b4'});
+    trainRobot();
+  }
   if (G.orders.length === 0) floatText(ax, fy - 88, '手上送完了', '#cfe0ff');
 }
 // —— 连击：连续准时送达累计；每满 5 单发一档「奋斗者连击补贴」；超时 / 猫叼走外卖会清零 ——
@@ -1635,7 +1792,7 @@ function updateCustomers(dt) {
       } else { c.face = dx > 0 ? 1 : -1; c.state = 'chase'; }
       continue;
     }
-    if ((beh === 'still' || beh === 'proxy') && onFloor) { c.face = dx > 0 ? 1 : -1; c.state = beh === 'proxy' ? 'proxy' : 'still'; continue; }   // 低头族 / 邻居代收：站定不动
+    if (beh === 'still' || beh === 'proxy') { if (onFloor) c.face = dx > 0 ? 1 : -1; c.state = beh; continue; }
     if (c.pauseT > 0) { c.pauseT -= dt; continue; }
     let nx = c.x + c.dir * F.wanderSpeed * sp * dt;
     if (nx <= lo || nx >= hi) { nx = clamp(nx, lo, hi); c.dir = -c.dir; c.pauseT = rand(F.pauseMin, F.pauseMax); }
@@ -1675,9 +1832,8 @@ function resolveCall(force) {
   // 2) 接通了：小概率莫名其妙差评 + 退单（纯负面，概率压低到 8%）
   if (r < C.badChance) {
     const idx = G.orders.indexOf(o); if (idx >= 0) G.orders.splice(idx, 1);
-    cleanOrderSideEffects(o);
     const wPh = addBadReview('phone', o, o.cust.floor);      // 扣这单 50%，计入每班差评上限
-    resetCombo();
+    if (wPh !== 'waived') resetCombo();
     toast(wPh === 'waived' ? '电话通了。对面沉默两秒：「……你谁啊？打错了。」——库洛顺手收走了这条差评：「骂我好了。」'
       : '电话通了。对面沉默两秒：「……你谁啊？打错了。」——然后平台收到了一个差评，订单也被退了。', wPh === 'waived' ? '彩蛋' : '小区');
     return;
@@ -1710,6 +1866,7 @@ function doPotion() {
   if (G.money < CONFIG.potionCost) { toast('亲爱的伙伴：您的余额不足以购买体力药剂。'); Snd.bad(); return; }
   G.money = r1(G.money - CONFIG.potionCost); G.stats.deducted = r1(G.stats.deducted + CONFIG.potionCost);
   G.stamina = Math.min(staminaCap(), G.stamina + CONFIG.potionRestore);
+  if (G.stamina > 0) G.player.collapse = false;
   floatText(G.player.x, G.player.y - 50, '+' + CONFIG.potionRestore + ' 体力  -¥' + CONFIG.potionCost, COL.green);
   Snd.potion();
 }
@@ -2024,7 +2181,7 @@ function rivalById(id) { for (const r of G.rivals) if (r.id === id) return r; re
 function rivalVehicle(r) { return r.kind === 'express' ? G.truck : G.cart; }
 function elevOccupied() { return G.elev.npcs.length + (G.player.state === 'elev' ? 1 : 0); }
 function rivalSpeed(r) {
-  if (r.kind === 'robot') return CONFIG.robot.speed * Math.max(0.55, 1 - CONFIG.robot.hitSlow * Math.min(3, r.dmg || 0));
+  if (r.kind === 'robot') return CONFIG.robot.speed * (1 + (G.robotBoost || 0) / 100) * Math.max(0.55, 1 - CONFIG.robot.hitSlow * Math.min(3, r.dmg || 0));
   return CONFIG.rivalSpeed * (r.elite ? 1.16 : 1);
 }
 function rivalClimbBase(r, up) {
@@ -2098,7 +2255,7 @@ function updateRivals(dt) {
       case 'enter':
       case 'toVeh':
         if (r.facing === 0) r.facing = 1;
-        if (rivalWalk(r, r.spotX, dt, rivalSpeed(r))) { r.state = 'grab'; r.timer = r.kind === 'robot' ? CONFIG.robot.grabTime : 0.3; }
+        if (rivalWalk(r, r.spotX, dt, rivalSpeed(r))) { r.state = 'grab'; r.timer = r.kind === 'robot' ? CONFIG.robot.grabTime : CONFIG.rivalGrabTime; }
         break;
       case 'grab': {
         const robot = r.kind === 'robot';
@@ -2125,6 +2282,7 @@ function updateRivals(dt) {
                 if (v === G.truck) k1++; else k2++;
               }
               k = k1 + k2;
+              r.foodBags = k2;
               if (k > 0) floatText(r.x, floorY(0) - 46, '抢走 ' + k + ' 单（快递' + k1 + ' 外卖' + k2 + '）', '#ff9a6a');
             } else {
               const v = rivalVehicle(r);
@@ -2176,6 +2334,7 @@ function updateRivals(dt) {
         if (r.timer <= 0) {
           G.rivalMonth = (G.rivalMonth || 0) + 1;        // 达人榜：同行（含机器人）每送达一件计 1 单
           r.stops.shift();
+          if (r.foodBags) r.foodBags--;
           r.dest = r.stops.length ? r.stops[0] : 0;
           r.facing = -1;
           r.state = 'toShaft';
@@ -2455,19 +2614,22 @@ function computeHint() {
     if (e.pendingCall && e.pendingCall.floor === f) return '已呼叫 · 等电梯来';
     return e.pendingCall ? '改呼电梯到本层' : '呼叫电梯';
   }
-  if (f === 0 && G.pancakeOn && pancakeZone(p.x)) return '买煎饼果子 ' + fmtY(pancakeCost()) + ' · 回' + pancakeGain() + ' 体力';
+  if (f === 0 && G.pancakeOn && pancakeZone(p.x)) return G.errand && G.errand.state==='wait'
+    ? '打包代购煎饼 · 先垫 '+fmtY(pancakeCost())+'，送 '+G.errand.unitNo
+    : '买煎饼果子 ' + fmtY(pancakeCost()) + ' · 回' + pancakeGain() + ' 体力';
   if (f === 0 && Math.abs(p.x - BENCH_X) <= BENCH_ZONE) return '坐下歇会儿';
   if (catThreatNear()) return '喝退猫！（不然外卖要被叼走）';
   if (f === 0 && lockerOn() && lockerZone(p.x)) {          // v0.20：7 月起的智能快递柜
     const L = CONFIG.locker, left = L.maxPerShift - (G.lockUses || 0), el = lockerEligible();
     if (left <= 0) return '快递柜：本班投柜次数用完了';
     if (!el.length) return '快递柜：手里没有要上楼的快递 / 门口外卖';
-    return '投柜代送 ' + Math.min(left, el.length) + ' 单（' + Math.round(L.payPct * 100) + ' 折）';
+    return '投柜代送 ' + Math.min(left, el.length) + ' 单（' + Math.round(L.payPct * 10) + ' 折）';
   }
   if (f >= 1) {
     if (errandAtDoor()) return '送达 ' + G.errand.unitNo + ' 的代购煎饼 +' + fmtY(G.errand.pay);
     const di = nearDoorOrder(f, p.x);
     if (di >= 0) return '送达 ' + doorHintText(G.orders[di]);
+    if (contractAtDoor()) return '捎件 · ' + G.contract.note[0] + '放到互助站';
     if (catUnitNear() && !G.catPetted) return '撸猫（每班一次 · 体力+' + CONFIG.pet.gain + '）';
     if (cameoNear()) return '和' + CAMEO_MAP[G.cameo.key].name + '打个招呼';
     if (chestNear()) return '打开宝箱';
@@ -2508,6 +2670,7 @@ function doAction() {
   if (f >= 1) {
     if (errandAtDoor()) { deliverErrand(); return; }
     if (nearDoorOrder(f, p.x) >= 0) { tryDeliver(); return; }
+    if (contractAtDoor()) { completeFavor(); return; }
     if (catUnitNear() && !G.catPetted) { petCat(); return; }
     if (cameoNear()) { cameoTouch(); return; }
     if (chestNear()) { openChest(); return; }
@@ -2746,7 +2909,7 @@ function robotNearest() {
     } else if (p.climb) {
       if (climbing && Math.min(r.climb.from, r.climb.to) === Math.min(p.climb.from, p.climb.to)) {
         const dx = Math.abs(r.x - p.x);
-        if (dx <= R.alarmDist) cand = { r, dist: dx, dir: r.x > p.x ? 1 : -1, up: r.climb.to > r.climb.from, stairs: true };
+        if (dx <= R.alarmDist) cand = { r, dist: dx, dir: r.y < p.y ? 1 : -1, up: r.climb.to > r.climb.from, stairs: true };
       }
     }
     if (cand && (!best || cand.dist < best.dist)) best = cand;
@@ -2818,7 +2981,7 @@ function spawnErrand() {
   const pay = pancakeCost() + randInt(CONFIG.errand.fee[0], CONFIG.errand.fee[1]);
   G.errand = { unit: u.idx, unitNo: u.no, floor: u.floor, doorX: u.x, arch: a.key, archName: a.name, pay, tLeft: CONFIG.errand.deadline + (G.buffs.extraT || 0), tMax: CONFIG.errand.deadline + (G.buffs.extraT || 0), state: 'wait' };
   G.errandLeft -= 1;
-  toast(u.no + ' ' + a.name + ' 在小区群里喊：「' + (ERRAND_LINES[a.key] || '哪位邻居路过 1F 大堂，帮我带套煎饼果子？') + '」（跑腿费 ' + fmtY(pay) + '）', '小区');
+  toast(u.no + ' ' + a.name + ' 在小区群里喊：「' + (ERRAND_LINES[a.key] || '哪位邻居路过大堂，帮我带套煎饼果子？') + '」（跑腿费 ' + fmtY(pay) + '）', '小区');
   Snd.callBeep();
 }
 function errandExpire() {
@@ -3218,6 +3381,7 @@ function updateCat(dt) {
   if (k) {
     k.t += dt;
     if (k.state === 'stalk') {
+      if (G.buffs.catSafeT > 0) { k.state = 'flee'; k.t = 0; k.dir = k.x < 460 ? -1 : 1; return; }
       const onFloor = p.state === 'walk' && p.floor === k.floor;
       if (onFloor) k.away = 0; else k.away += dt;
       if (k.away > K.giveUp || k.t > K.life) {          // v0.22：等不到你就扭头溜回楼梯间（不再原地凭空消失）
@@ -3232,10 +3396,9 @@ function updateCat(dt) {
         const idx = G.orders.findIndex(o => o.kind === 'food');
         if (idx >= 0) {
           const o = G.orders.splice(idx, 1)[0];
-          cleanOrderSideEffects(o);
           k.state = 'flee'; k.t = 0.0; k.has = true; k.dir = k.x >= p.x ? 1 : -1;
           const okBad = addBadReview('cat', o, p.floor);
-          resetCombo();
+          if (okBad !== 'waived') resetCombo();
           toast(okBad === 'waived' ? '猫叼走了您手上的外卖——库洛一挥手把这条差评也收走了：「猫骂我，我认。」不扣钱、不计差评。'
             : okBad ? '亲爱的伙伴：猫叼走了您手上的外卖，顾客已给出差评（扣这单一半）。早知道就绕开它了。' : '亲爱的伙伴：猫叼走了您手上的外卖。本班差评已满，这单只当白干。', okBad === 'waived' ? '彩蛋' : '平台');
         }
@@ -3261,7 +3424,6 @@ function updatePlay(dt) {
     const o = G.orders[i];
     if (o.tLeft <= 0) {
       G.orders.splice(i, 1);
-      cleanOrderSideEffects(o);
       if (G.ward > 0) {                            // v0.19/0.22：库洛的豁免——这次超时作废（不扣款、不记差评、连击保留）
         G.ward -= 1;
         toast('库洛打了个响指：这次超时她替你收下了——不扣款、不记差评，连击保留。' + (G.ward > 0 ? '（还剩 ' + G.ward + ' 次）' : ''), '彩蛋');
@@ -3349,10 +3511,10 @@ function updatePlay(dt) {
 
 function update(dt) {
   G.t += dt;
-  updateEffects(dt);
+  if (!G.paused) updateEffects(dt);
   if (G.quitArm > 0) G.quitArm = Math.max(0, G.quitArm - dt);
   switch (G.screen) {
-    case 'title': if (input.act) { if (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen) { G.metaOpen = false; G.dirOpen = false; G.achOpen = false; G.cameoOpen = false; } else beginRun(); } break;
+    case 'title': if (input.act) { if (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen || RANK.open) { G.metaOpen = G.dirOpen = G.achOpen = G.cameoOpen = RANK.open = false; } else beginRun(); } break;
     case 'intro': if (input.act) startShift(); break;
     case 'play':
       if (input.potion) doPotion();
@@ -3372,7 +3534,9 @@ function update(dt) {
 function buildBill() {
   const m = G.month, C = CONFIG, L = [];
   L.push({ name: '房租', amt: C.rentBase + C.rentGrow * (m - 1), note: m > 1 ? '（比上月+' + C.rentGrow + '）' : '' });
+  if (G.monthAid) L.push({ name:'街坊互助金', amt:-G.monthAid, note:'（邻居们凑的，平台无权抽成）' });
   L.push({ name: '水电费', amt: C.utilBase + C.utilGrow * (m - 1), note: m > 1 ? '（比上月+' + C.utilGrow + '）' : '' });
+  L.push({ name: '物业费', amt: C.propertyBase + C.propertyGrow * (m - 1), note: m > 1 ? '（无人值守升级，比上月+' + C.propertyGrow + '）' : '（含智能门禁人脸识别费）' });
   L.push({ name: '平台服务费', amt: r1(G.monthIncome * C.serviceRate), note: '（本月收入 ¥' + G.monthIncome + ' 的 10%）' });
   L.push({ name: '工服折旧费', amt: C.uniformFee, note: '' });
   // 餐饮费：班前已经扣过了，这里只列出来，不重复扣
@@ -3411,7 +3575,8 @@ function toggleVol() {
 }
 function onBillConfirm() {
   const b = G.bill;
-  if (!b || b.printed < b.lines.length || b.paidAt != null) return;
+  if (!b || b.paidAt != null) return;
+  if (b.printed < b.lines.length) { b.printed=b.lines.length; b.printT=0; Snd.beep(); return; }
   if (b.printT < 0.12) return;
   confirmPay();
 }
@@ -3453,6 +3618,7 @@ function certConfirm() {
   Snd.click(); nextMonth();
 }
 function nextMonth() {
+  G.monthAid = 0;
   G.shift = 1;
   G.monthIncome = 0; G.monthElevRides = 0; G.monthClimbed = 0; G.monthOvertime = 0; G.monthTruckHit = false;
   G.monthMealCost = 0; G.monthMealCounts = [0, 0, 0];
@@ -3466,13 +3632,13 @@ function nextMonth() {
   G.screen = 'intro';
   if (G.month === CONFIG.rivalFromMonth) G.introTip = '本月起：小区里来了同行快递员。他们抢货、抢电梯，还一层一层地送货。';
   else if (G.month === CONFIG.food.fromMonth) G.introTip = '本月起：门口多了外卖配送小车。外卖送到本人手上，或放门口拍照发给顾客。';
-  else if (G.month === CONFIG.robot.fromMonth) G.introTip = '本月起：新机型已支持上楼（全场 1 台）。快递外卖都拿、比你快 1.3 倍；靠近会滴滴响、亮黄灯——只有跑着撞上才算事故。';
+  else if (G.month === CONFIG.robot.fromMonth) G.introTip = '机器人开始上楼抢单，已学完你上传的 '+G.samples+' 条路线。靠近时会响警报，松开跑步键，走过去就安全。';
   else if (G.month === CONFIG.kidFromMonth) G.introTip = '本月起：暑假到了，熊孩子会把电梯每层都按亮（机器人也困在里面）。在梯里按「行动」可以按灭。';
-  else if (G.month === CONFIG.locker.fromMonth) G.introTip = '本月起：1F 大堂（原绿植处）装上了智能快递柜。要上楼的快递单、门口外卖单可以拿去「投柜」让柜机代送：每班限 ' + CONFIG.locker.maxPerShift + ' 单，每单 ' + Math.round(CONFIG.locker.payPct * 100) + ' 折。';
+  else if (G.month === CONFIG.locker.fromMonth) G.introTip = '本月起：大堂右侧装上了智能快递柜。普通快递和门口外卖可投柜代送，每班限 ' + CONFIG.locker.maxPerShift + ' 单，按 ' + Math.round(CONFIG.locker.payPct * 10) + ' 折结算。投柜不计入路线示范。';
   else if (G.month === CONFIG.eliteFromMonth) G.introTip = '本月起：同行里的「跑腿王」进场了——更快、更利索，还会抢重货。';
   else if (G.month === CONFIG.leader.fromMonth) G.introTip = '本月起：小区办「社区达人榜」——月度送达单数超过同行合计，月底发 ' + fmtY(CONFIG.leader.bonus) + ' 奖金。';
-  else if (G.month === CONFIG.vip.fromMonth) G.introTip = '本月起：出现 VIP 业主单（金色小票）——单价 2 倍、必须本人面交，时限 ' + CONFIG.vip.deadline + ' 秒，超时罚款翻倍。';
-  else if (G.month === CONFIG.endMonth) G.introTip = '最后一个月：结清账单后有年终奖（全年送达单数 × ' + fmtY(CONFIG.yearEnd.perOrder) + '）。';
+  else if (G.month === CONFIG.vip.fromMonth) G.introTip = 'VIP 金色小票：快递送门口，外卖交本人，不可投柜。限时 ' + CONFIG.vip.deadline + ' 秒，单价和超时罚款翻倍。';
+  else if (G.month === CONFIG.endMonth) G.introTip = '最后一个月：年终奖直接抵扣本月账单（全年送达单数 × ' + fmtY(CONFIG.yearEnd.perOrder) + '）。';
   else if (G.special) G.introTip = '本月有一班是「特别班 · ' + SPECIAL_INFO[G.special].name + '」：' + SPECIAL_INFO[G.special].desc + '（开场会提示哪一班）';
   else if (G.carryMax < CONFIG.maxOrders) G.introTip = '上月未缴「自愿热爱工作证明费」：本月快递槽只剩 ' + G.carryMax + ' 格。';
   else G.introTip = pickTip();
@@ -3544,6 +3710,10 @@ function drawBackdrop(c) {
   c.fillStyle = 'rgba(255,214,120,0.5)';
   const wins = [[8, 620], [22, 620], [8, 642], [52, 664], [72, 664], [52, 686], [96, 592], [112, 592], [96, 614], [132, 658], [148, 680], [132, 700], [60, 720], [100, 700], [20, 690], [10, 712], [114, 640]];
   wins.forEach(w => c.fillRect(w[0], w[1], 6, 8));
+  if (art('sky')) {
+    const sky = art('sky'), width = (844 - HUD_H) * sky.width / sky.height;
+    c.drawImage(sky, (166 - width)/2, HUD_H - gy, width, 844 - HUD_H);
+  }
   // 地面（室外）
   c.fillStyle = '#141a2e'; c.fillRect(0, 844, W, 120);
   c.fillStyle = '#232c4a'; c.fillRect(0, 844, 166, 2);
@@ -3799,26 +3969,6 @@ function drawUnitDoor(c, u, y) {
   } else if (u.i < CONFIG.units.perFloor - 1) {
     drawGapDeco(c, a, cx + 33, y);
   }
-}
-// 旧版单门绘制（保留给调试用，不再在场景里调用）
-function drawDoorStatic(c, f, y) {
-  const dx = DOOR_X - DOOR_W / 2, dy = y - DOOR_H;
-  // 门垫
-  c.fillStyle = '#b8875a'; rr(c, DOOR_X - 28, y - 3, 56, 4, 2); c.fill();
-  // 门框（拱顶）
-  rr(c, dx - 4, dy - 4, DOOR_W + 8, DOOR_H + 4, [22, 22, 0, 0]); c.fillStyle = '#7a6d57'; c.fill();
-  // 门板
-  const dc = DOOR_COLORS[f % DOOR_COLORS.length];
-  rr(c, dx, dy, DOOR_W, DOOR_H, [18, 18, 0, 0]); c.fillStyle = dc; c.fill();
-  const dg = c.createLinearGradient(0, dy, 0, y); dg.addColorStop(0, 'rgba(255,255,255,0.22)'); dg.addColorStop(0.5, 'rgba(255,255,255,0)'); dg.addColorStop(1, 'rgba(0,0,0,0.12)');
-  c.fillStyle = dg; rr(c, dx, dy, DOOR_W, DOOR_H, [18, 18, 0, 0]); c.fill();
-  // 门板内框
-  rr(c, dx + 8, dy + 16, DOOR_W - 16, DOOR_H - 24, 5); c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 2; c.stroke();
-  // 把手
-  c.fillStyle = '#ffe08a'; c.beginPath(); c.arc(dx + DOOR_W - 11, dy + DOOR_H - 20, 3, 0, 7); c.fill();
-  // 门牌
-  c.fillStyle = '#3c3850'; rr(c, DOOR_X - 19, dy + 3, 38, 12, 4); c.fill();
-  txt(c, f + '0' + ((f * 3) % 9 + 1), DOOR_X, dy + 12.5, 9, '#ffe7a8', 'center', '700', 'mono');
 }
 
 // 楼梯间（v0.16 按示意图）：背景是比走廊暗一点的米色墙 #DCCDB2 + 浅绿墙裙 #B9CBAF；
@@ -4427,7 +4577,7 @@ function drawRobot(c, r, t) {
     if (!stuck) c.rotate(r._lean);
     // v0.13 贴图：140×140 画布按 0.5 显示 → 70×70，车轮贴画布底边中点对齐地面
     // 车顶后半部（朝右 → 左侧是车尾）叠外卖袋，按手里的外卖单量叠
-    let nBag = 0; for (const o of G.orders) if (o.kind === 'food') nBag++;
+    const nBag = r.foodBags || 0;
     for (let i = 0; i < nBag; i++) {
       const by = -44 - i * 6.5;
       c.fillStyle = '#ffd166'; rr(c, -21, by, 12, 8.5, 2.5); c.fill();
@@ -4699,7 +4849,7 @@ function currentHintLabel() {
   const p = G.player, e = G.elev;
   const key = TOUCH ? '行动' : '空格';
   if (p.state === 'elev') {
-    let str = (TOUCH ? '▲▼' : 'W/S') + (e.pty != null ? ' 已选 ' + e.pty + 'F' : ' 选楼层');
+    let str = (TOUCH ? '▲▼' : 'W/S') + (e.pty != null ? ' 已选 ' + (e.pty ? e.pty+'F' : '大堂') : ' 选楼层');
     if (e.state === 'open') str += ' · ' + key + ' 出梯';
     else if (e.kidLit.length) str += ' · ' + key + ' 按灭（剩 ' + e.kidLit.length + '）';
     return str;
@@ -4790,15 +4940,16 @@ function drawTruckBubble(c) {
 // 最多同时两条，上下叠放；几秒后淡出（最后 0.6 秒 alpha 渐隐）。
 // v0.16：整条往右挪到 x=10（宽 146，右缘 156），并且不再从左边屏幕外滑入（改成原地淡入+轻微上浮），左边不会被裁。
 function drawToasts(c) {
-  const list = G.toasts.slice(-2);
-  const w = 146, x0 = 10, pad = 8, lh = 13.5, fs = 10.5;
-  let y = VIEW.mob ? 102 : 292;                     // v0.23：手机镜头版里消息排在顶栏下方（屏幕层）；经典视图仍是月亮下方
+  const list = G.toasts.slice(VIEW.mob ? -1 : -2);
+  const w = VIEW.mob ? 198 : 146, x0 = 10, pad = 8, lh = VIEW.mob ? 17 : 13.5, fs = VIEW.mob ? 14 : 10.5;
+  let y = VIEW.mob ? 105 + (specialOn()?27:0) : 292;
   for (const tt of list) {
     const inK = Math.min(1, tt.t / 0.22);
     const outK = Math.min(1, Math.max(0, (tt.life - tt.t) / 0.6));
     const a = Math.min(inK, outK);
     c.font = '500 ' + fs + 'px ' + FONT_SANS;
-    const lines = wrapLines(c, tt.text, w - pad * 2);
+    if (tt.width !== w) { tt.width=w; tt.lines=wrapLines(c,tt.text,w-pad*2); }
+    const lines = tt.lines;
     const h = pad + 15 + 3 + lines.length * lh + 4;
     if (a <= 0.01) { y += h + 6; continue; }
     const x = x0;
@@ -5029,7 +5180,7 @@ function drawPancakeStall(c, t) {
     c.beginPath(); c.arc(stx - 4 + i * 8 + Math.sin(t * 2 + i) * 2, sty - 3 - k * 12, 2.4 + k * 2.4, 0, 7); c.fill(); c.restore();
   }
   // 价格牌（车身前面板上的小纸牌，字号自适应）
-  const plate = fmtY(C.cost) + ' · 回' + C.stamina + '体力';
+  const plate = fmtY(pancakeCost()) + ' · 回' + pancakeGain() + '体力';
   const pw = 38, px = sx + 29, py = sy + 57.5, ph = 11;
   rr(c, px, py, pw, ph, 3); c.fillStyle = 'rgba(247,240,221,0.96)'; c.fill();
   rr(c, px, py, pw, ph, 3); c.strokeStyle = 'rgba(90,50,20,0.55)'; c.lineWidth = 1; c.stroke();
@@ -5078,7 +5229,7 @@ function drawPancakeStallBlocks(c, t) {
   c.globalAlpha = 1;
   // 车身小牌
   rr(c, x0 + 10, by + 8, x1 - x0 - 20, 19, 3); c.fillStyle = '#f7f0dd'; c.fill();
-  txt(c, fmtY(C.cost) + ' · 回' + C.stamina + '体力', cx, by + 20.5, 8.8, '#7a2f1f', 'center', '800');
+  txt(c, fmtY(pancakeCost()) + ' · 回' + pancakeGain() + '体力', cx, by + 20.5, 8.8, '#7a2f1f', 'center', '800');
   // 轮子
   [x0 + 18, x1 - 18].forEach(wx => {
     c.fillStyle = '#262b3d'; c.beginPath(); c.arc(wx, y - 8, 9, 0, 7); c.fill();
@@ -5212,7 +5363,7 @@ function drawAmbient(c, t) {
 // 代购单追踪卡：贴在左侧夜空（待买 / 已打包→送到门口 + 倒计时）
 function drawErrandCard(c) {
   const e = G.errand; if (!e) return;
-  const x = 10, y = 430, w = 140, h = 86, carry = e.state === 'carry';   // v0.14：下移，躲开左侧夜空里的提示弹窗（月下 292 起）
+  const x = 10, y = VIEW.mob ? 327 : 560, w = 140, h = 86, carry = e.state === 'carry';
   const pulse = carry ? 0.75 + 0.25 * Math.sin(G.t * 6) : 1;
   rr(c, x, y, w, h, 10); c.fillStyle = 'rgba(10,16,34,0.92)'; c.fill();
   rr(c, x, y, w, h, 10); c.strokeStyle = carry ? 'rgba(255,190,90,' + (0.5 + 0.4 * pulse).toFixed(2) + ')' : 'rgba(110,150,230,0.45)'; c.lineWidth = 1.3; c.stroke();
@@ -5222,11 +5373,11 @@ function drawErrandCard(c) {
   // 煎饼小图标放文字左边（隔 4px）
   if (art('icon_pancake')) {
     c.drawImage(art('icon_pancake'), x + 9, y + 39.5, 16, 16);
-    txt(c, carry ? ('送到 ' + e.floor + 'F 门口') : '去 1F 煎饼摊买', x + 9 + 16 + 4, y + 52, 10.5, carry ? '#ffe2a0' : '#9fe8ff', 'left', '700');
+    txt(c, carry ? ('送到 ' + e.floor + 'F 门口') : '去大堂煎饼摊买', x + 9 + 16 + 4, y + 52, 10.5, carry ? '#ffe2a0' : '#9fe8ff', 'left', '700');
   } else {
-    txt(c, carry ? ('→ 送到 ' + e.floor + 'F 门口') : '→ 去 1F 大堂煎饼摊买', x + 10, y + 52, 10.5, carry ? '#ffe2a0' : '#9fe8ff', 'left', '700');
+    txt(c, carry ? ('→ 送到 ' + e.floor + 'F 门口') : '→ 去大堂煎饼摊买', x + 10, y + 52, 10.5, carry ? '#ffe2a0' : '#9fe8ff', 'left', '700');
   }
-  const k = clamp(e.tLeft / CONFIG.errand.deadline, 0, 1), urgent = e.tLeft < 15;
+  const k = clamp(e.tLeft / e.tMax, 0, 1), urgent = e.tLeft < 15;
   rr(c, x + 10, y + 62, w - 20, 6, 3); c.fillStyle = 'rgba(30,42,72,0.9)'; c.fill();
   if (k > 0.01) { rr(c, x + 10, y + 62, Math.max(4, (w - 20) * k), 6, 3); c.fillStyle = urgent ? '#ff6b6b' : carry ? '#ffb347' : '#56d8ff'; c.fill(); }
   if (carry) txt(c, '煎饼已打包', x + 10, y + 81, 9.5, '#ffe2a0', 'left', '700');
@@ -5244,8 +5395,15 @@ function drawOneDoorGlow(c, f, doorX, col, pulse) {
   c.restore();
 }
 function drawDoorGlow(c, t) {
-  if (!ART.door_red) return;                 // 没用上贴图（加载失败/无贴图）就不画这层光
   const pulse = 0.5 + 0.5 * Math.sin(t * 4.4);
+  const job = G.contract;
+  if (G.screen === 'play' && job && job.route === 'neighbors' && !job.done) {
+    const {x, floor} = job.box, y = floorY(floor) - 17 + pulse * 2;
+    drawOneDoorGlow(c,floor,x,'#00ffae',pulse);
+    c.save(); rr(c,x-14,y-9,28,18,4); c.fillStyle='#053e45'; c.fill();
+    c.strokeStyle='#55ffd3'; c.lineWidth=1.5; c.stroke();
+    c.beginPath(); c.moveTo(x-12,y-7); c.lineTo(x,y+1); c.lineTo(x+12,y-7); c.stroke(); c.restore();
+  }
   for (const o of G.orders) {
     if (o.doorX == null || o.deliverFloor == null) continue;
     if (o.kind === 'express') drawOneDoorGlow(c, o.deliverFloor, o.doorX, '#35C8FF', pulse);
@@ -5274,6 +5432,15 @@ function drawScene(c, t) {
   if (G.player.state !== 'elev') drawPlayer(c, G.player, t);
   drawDoorTypeTag(c);
   drawRobotAlert(c);
+  for (const b of G.bursts) {
+    const q = b.t / 0.58;
+    c.save(); c.translate(b.x,b.y); c.globalAlpha = 1-q; c.fillStyle=b.color;
+    for(let i=0;i<10;i++) {
+      c.rotate(Math.PI/5);
+      c.fillRect(10+32*(1-(1-q)**3),-1.3,8*(1-q),2.6);
+    }
+    c.restore();
+  }
   drawFloats(c);
   drawReview(c);
   if (G.screen === 'play') drawHintBubble(c);
@@ -5295,10 +5462,33 @@ function hudBtn(c, x, y, w, h, label, fn, style) {
   regBtn(x, y, w, h, fn);
 }
 function toggleMute() { G.muted = !G.muted; Snd.init(); if (!G.muted) Snd.click(); }
-function togglePause() { if (G.screen === 'play') { G.paused = !G.paused; Snd.click(); } }
+function togglePause() {
+  if (G.screen !== 'play') return;
+  G.paused = !G.paused; G.quitArm = 0; G.buttons.length = 0;
+  padReleaseAll();
+  for (const k in input) input[k] = false;
+  Snd.click();
+}
 
-// 顶栏（v0.16 按示意图分三块）：左 = 月份班次 / 工号 / 体力条 / 药剂按钮；中 = 快递 4 格 + 外卖 4 格（米白小面单）；
-// 右 = 剩余时间 / 高峰标签 / 现金 / 三个按钮（辞职 · 声音 · 暂停）。只改绘制，按钮行为与原来一样。
+// 电梯选层提示：本层开门时优先提示出梯，其次急单、顺路件。失联单不泄露位置。
+function liftGuide() {
+  const floor=G.elev.floor;
+  let best=null, score=Infinity;
+  for (const o of G.orders) {
+    if (o.mode==='call' || o.deliverFloor==null) continue;
+    const d=Math.abs(o.deliverFloor-floor);
+    const s=d===0 && G.elev.state==='open' ? -100 : o.tLeft<=15 ? o.tLeft : 20+d;
+    if (s<score || (s===score && o.tLeft<best.tLeft)) { best=o; score=s; }
+  }
+  const job=G.contract;
+  if (!best && G.orders.length) return TOUCH?'失联单 · 点电话联系顾客':'失联单 · 按 F 联系顾客';
+  const favor=!best && job && !job.done && job.route==='neighbors';
+  const dest=best?best.deliverFloor:favor?job.box.floor:0;
+  const where=dest?dest+'F':'大堂';
+  const action=best?(best.mode==='hand'?'找人面交':'送 '+(best.unitNo||'快递')):favor?'捎件 '+job.box.no:'回去接单';
+  const dir=dest===floor && G.elev.state==='open'?'出梯':'建议';
+  return dir+'  '+where+'  ·  '+action+(best?'  '+Math.ceil(best.tLeft)+'秒':'');
+}
 function drawHUD(c) {
   const g = c.createLinearGradient(0, 0, 0, HUD_H);
   g.addColorStop(0, '#0f1730'); g.addColorStop(1, '#0a1020');
@@ -5310,10 +5500,10 @@ function drawHUD(c) {
   c.fillStyle = tf < 0.15 ? '#ff7a6b' : '#56d8ff'; c.fillRect(0, 0, W * tf, 4);
   const panel = (x, y, w, h, r) => { rr(c, x, y, w, h, r); c.fillStyle = '#19234a'; c.fill(); c.strokeStyle = 'rgba(92,124,200,0.32)'; c.lineWidth = 1; c.stroke(); };
 
-  /* ===== 左块：月份班次 / 工号 / 体力条 / 药剂按钮 ===== */
+  /* ===== 左块：班次 / 楼层 / 体力条 / 任务 ===== */
   panel(8, 6, 170, 85, 10);
   txt(c, '第' + G.month + '月 · 第' + G.shift + '班', 16, 27, 15.5, '#ffffff', 'left', '800');
-  txt(c, '工号 #' + G.partnerNo, 172, 26, 9.5, '#93a6d6', 'right', '600');
+  txt(c, G.player.state==='elev'? '梯内' : G.player.floor? G.player.floor+'F':'大堂', 168, 27, 15, '#86e7ff', 'right', '800');
   hudIcon(c, 'icon_energy', 11, 31, 19);
   const bx = 34, by = 33.5, bw = 138, bh = 12.5;
   rr(c, bx, by, bw, bh, bh / 2); c.fillStyle = '#0d1730'; c.fill();
@@ -5327,14 +5517,12 @@ function drawHUD(c) {
   }
   if (sf < 0.22 && Math.sin(G.t * 12) > 0) { rr(c, bx - 2, by - 2, bw + 4, bh + 4, bh / 2 + 2); c.strokeStyle = 'rgba(255,90,90,0.75)'; c.lineWidth = 1.5; c.stroke(); }
   const stStr = G.stamina < 10 ? G.stamina.toFixed(1) : String(Math.round(G.stamina));
-  txt(c, stStr, bx + bw / 2, by + 9.7, 10.5, 'rgba(8,14,28,0.92)', 'center', '800', 'mono');
-  // 药剂：小面板 [图标] 回体力 40 … ¥30 [E]（不再有体力条右边那行游离的旧提示）
+  txt(c, stStr, bx + bw / 2, by + 9.7, 11, sf<.56?'#fff':'#0c1734', 'center', '800', 'mono');
+  // 本班额外任务
   rr(c, 13, 52.5, 160, 31, 8); c.fillStyle = 'rgba(52,74,132,0.72)'; c.fill();
-  hudIcon(c, 'icon_potion', 17.5, 57.5, 21);
-  txt(c, '回体力 ' + CONFIG.potionRestore, 42, 72.6, 11.5, '#e8eeff', 'left', '600');
-  txt(c, fmtY(CONFIG.potionCost), 132, 72.4, 11.5, '#ffd35a', 'right', '800', 'mono');
-  rr(c, 143, 58.5, 24, 19, 4.5); c.fillStyle = '#f2f5fb'; c.fill();
-  txt(c, TOUCH ? '药' : 'E', 155, 72.2, 12, '#1a2340', 'center', '800', 'mono');
+  const job=G.contract, help=job && job.route==='neighbors';
+  const jobLabel=!job?'暂无任务':help?(job.done?'街坊签名 ×'+G.stamps:'捎件 → '+job.box.no):job.done?'示范费已到账':'示范 '+job.count+' / '+job.need;
+  txt(c,jobLabel,93,74,16,help?'#80ffcf':'#ffdc82','center','800');
 
   /* ===== 中块：快递 4 格 + 外卖 4 格（米白小面单） ===== */
   const exps = [], foods = [];
@@ -5346,6 +5534,9 @@ function drawHUD(c) {
   txt(c, exps.length + '/' + CN, EX0 + 28, 18.4, 10, BIG ? '#ffd166' : '#93a6d6', 'left', '700', 'mono');
   txt(c, '外卖', FO0, 19, 12, '#ffb14a', 'left', '800');
   txt(c, foods.length + '/' + FN, FO0 + 28, 18.4, 10, BIG ? '#ffd166' : '#93a6d6', 'left', '700', 'mono');
+  txt(c, '目标 '+G.shiftStats.delivered+'/'+G.shiftStats.goalAt,FO0-16,19,13,'#ffdf87','right','800');
+  txt(c, '点单看详情',539,19,12,'#acc1eb','right','700');
+  regBtn(8,5,536,89,togglePause);
   const drawTicket = (o, x, kind, idx) => {
     c.save();
     if (K !== 1) { c.translate(x, CY); c.scale(K, K); c.translate(-x, -CY); }
@@ -5372,12 +5563,13 @@ function drawHUD(c) {
     const callWait = food && o.mode === 'call' && o.cust && o.cust.hidden;
     if (callWait) { const pu = 0.5 + 0.5 * Math.sin(G.t * 9); rr(c, x - 1.4, CY - 1.4, CW + 2.8, CH + 2.8, 7); c.strokeStyle = 'rgba(255,206,64,' + (0.3 + 0.65 * pu).toFixed(2) + ')'; c.lineWidth = 1.8; c.stroke(); }
     // 面单小角标（保留玩法信息）：重=重物 / 找=要找到本人 / F（触屏显示「拨」）=失联要打电话；有角标时色条文字往左让一点
-    const tag = o.vip ? 'V' : o.heavy ? '重' : (food ? (o.mode === 'hand' ? '找' : (o.mode === 'call' ? (TOUCH ? '拨' : 'F') : '')) : '');
-    let nm = a ? a.name : (food ? '外卖' : '快递');
+    const tag = o.heavy ? '重' : (food ? (o.mode === 'hand' ? '找' : (o.mode === 'call' ? (TOUCH ? '拨' : 'F') : '')) : '');
+    const nm = o.vip ? 'VIP' : (a ? a.short || a.name : (food ? '外卖' : '快递'));
     const nmCx = x + CW / 2 - (tag ? 4.4 : 0), nmMax = CW - 5 - (tag ? 8 : 0);
     let nfs = 8.8; while (nfs > 6 && textW(c, nm, nfs, '800') > nmMax) nfs -= 0.4;
     txt(c, nm, nmCx, CY + 10.4, nfs, bandTx, 'center', '800');
-    const no = o.unitNo != null ? String(o.unitNo) : (o.floor + 'F');
+    const no = food && o.mode==='hand' ? (o.deliverFloor ? o.deliverFloor+'F' : '大堂') :
+      o.unitNo != null ? String(o.unitNo) : (o.floor + 'F');
     txt(c, no, x + CW / 2, CY + 27.6, 14.4, urgent ? '#a11c12' : '#20263a', 'center', '800', 'mono');
     txt(c, fmtY(o.pay), x + CW / 2, CY + 40.6, 9.8, urgent ? '#c0261a' : '#c0392b', 'center', '800', 'mono');
     c.save(); c.strokeStyle = urgent ? 'rgba(190,70,50,0.5)' : 'rgba(150,124,88,0.55)'; c.lineWidth = 1; c.setLineDash([2.6, 2.2]);
@@ -5419,18 +5611,17 @@ function drawHUD(c) {
   let cfs = 20.5; const cw0 = textW(c, cashS, cfs, '800', 'mono');
   if (cw0 > 96) cfs = Math.max(13, cfs * 96 / cw0);      // 钱很多时缩字号，别压到连击徽标
   txt(c, cashS, 688, 47, cfs, G.money < 0 ? '#ff6b6b' : '#ffd35a', 'right', '800', 'mono');
-  // 三个按钮：辞职 / 声音 / 暂停
-  const BT = 60.5, BH2 = 23.5, BW2 = 45;
-  const quitting = G.quitArm > 0;
-  const rbtn = (x, label, fn, bg, fg, st) => {
-    rr(c, x, BT, BW2, BH2, 7); c.fillStyle = bg; c.fill();
-    c.strokeStyle = st || 'rgba(110,140,215,0.35)'; c.lineWidth = 1; c.stroke();
-    txt(c, label, x + BW2 / 2, BT + 15.4, 11, fg, 'center', '700');
-    regBtn(x, BT, BW2, BH2, fn);
-  };
-  rbtn(552, quitting ? '确认?' : '辞职', () => { if (G.quitArm > 0) { endGame('quit'); } else { G.quitArm = 2.5; Snd.tick(); } }, quitting ? '#b23434' : '#4a2b63', '#f3e9ff', quitting ? 'rgba(255,120,120,0.6)' : 'rgba(160,120,215,0.45)');
-  rbtn(602, '声音', () => toggleMute(), '#26335c', G.muted ? '#7f8cb5' : '#e6edff');
-  rbtn(652, G.paused ? '继续' : '暂停', () => togglePause(), '#26335c', '#e6edff');
+  drawBtn(c,552,59,140,33,'Ⅱ  暂停 / 菜单','ghost',togglePause);
+  regBtn(548,5,152,90,togglePause);
+  if ((G.banner || G.player.state==='elev') && !G.call && G.screen==='play' && !G.paused) {
+    const b=G.banner, x=VIEW.mob?214:330, y=VIEW.mob?104:97, h=VIEW.mob?40:24;
+    const label=b?b.text:liftGuide();
+    c.save();
+    if(b) c.globalAlpha=clamp(Math.min(b.t*6,(3.4-b.t)*4),0,1);
+    rr(c,x,y,321,h,9); c.fillStyle='#07112af5'; c.fill();
+    const size=Math.min(VIEW.mob?19:15,300*16/textW(c,label,16,'800'));
+    txt(c,label,x+160,y+h/2+size*.35,size,b?b.color:'#9feaff','center','800'); c.restore();
+  }
   if (specialOn()) {                                     // v0.20：特别班徽标（贴在左侧夜空上）
     const sp = SPECIAL_INFO[G.special], lab = '特别班 · ' + sp.name;
     c.font = '800 11px ' + FONT_SANS; const tw = c.measureText(lab).width + 20;
@@ -5457,12 +5648,12 @@ function drawBtn(c, x, y, w, h, label, style, fn, sub, meta) {
     const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#ffe07a'); g.addColorStop(1, '#f0a93a');
     rr(c, x, y, w, h, r); c.fillStyle = g; c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.5; c.stroke();
-    const fs = Math.min(20, h * 0.4);
+    const fs = Math.min(22, h * 0.4, (w - 12) / label.length);
     txt(c, label, x + w / 2, y + h / 2 + fs * 0.35, fs, '#2a1602', 'center', '800');
   } else if (style === 'ghost') {
     rr(c, x, y, w, h, r); c.fillStyle = 'rgba(28,40,78,0.92)'; c.fill();
     c.strokeStyle = 'rgba(120,150,230,0.6)'; c.lineWidth = 1.5; c.stroke();
-    const fs = Math.min(19, h * 0.4);
+    const fs = Math.min(19, h * 0.4, (w - 12) / label.length);
     txt(c, label, x + w / 2, y + h / 2 + fs * 0.35, fs, '#dbe6ff', 'center', '700');
   }
   c.restore();
@@ -5472,67 +5663,59 @@ function drawBtn(c, x, y, w, h, label, style, fn, sub, meta) {
 
 /* ============================ 画面：标题 / 开场 / 下班 ============================ */
 function drawTitle(c) {
-  const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(5,9,20,0.94)'); g.addColorStop(0.4, 'rgba(5,9,20,0.8)'); g.addColorStop(1, 'rgba(5,9,20,0.95)');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-
-  // 顶部小标
-  rr(c, W / 2 - 118, 70, 236, 28, 14); c.fillStyle = 'rgba(30,44,86,0.85)'; c.fill();
-  c.strokeStyle = 'rgba(110,150,255,0.5)'; c.lineWidth = 1; c.stroke();
-  txt(c, '横版单屏 · 时间管理 + 生存', W / 2, 89, 12.5, '#a9c2ff', 'center', '600');
-
-  // 大标题
-  const tg = c.createLinearGradient(0, 150, 0, 290);
-  tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.55, '#bfeaff'); tg.addColorStop(1, '#56b8ff');
+  c.fillStyle = '#0a122b'; c.fillRect(0,0,W,H);
+  const poster = art('lastmile');
+  if (poster) c.drawImage(poster,0,0,W,560);
+  else { c.drawImage(bgCanvas,0,0,W,H); c.fillStyle='#050c22bd'; c.fillRect(0,0,W,H); }
+  const fade = c.createLinearGradient(0,468,0,559);
+  fade.addColorStop(0,'rgba(10,18,43,0)'); fade.addColorStop(1,'#0a122b');
+  c.fillStyle=fade; c.fillRect(0,468,W,92);
+  // 夜空中的航灯和飞过的信号
   c.save();
-  c.shadowColor = 'rgba(40,140,255,0.55)'; c.shadowBlur = 34; c.shadowOffsetY = 6;
-  c.font = '900 124px ' + FONT_SANS; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.fillStyle = tg; c.fillText('小区员', W / 2, 292);
+  for(let i=0;i<20;i++){
+    c.globalAlpha=.4+.36*Math.sin(i*7+G.t*2.8);
+    c.fillStyle='#a5eeff'; c.fillRect(125+(i*137)%459,8+(i*47)%192,2,2);
+  }
   c.restore();
-  c.font = '900 124px ' + FONT_SANS; c.textAlign = 'center';
-  c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.28)'; c.strokeText('小区员', W / 2, 292);
-
-  // 副标题
-  const CN_NUM = { 1: '一', 2: '两', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九', 10: '十' };
-  txt(c, '一单' + (CN_NUM[CONFIG.payNormal] || CONFIG.payNormal) + '块，努力活过下个月', W / 2, 346, 25, COL.gold, 'center', '800');
-  dashH(c, W / 2 - 150, W / 2 + 150, 366, 'rgba(255,255,255,0.2)', [3, 6]);
-
-  // 一句话介绍
-  txt(c, '高贵的硅基快递车只送到小区门口，', W / 2, 410, 16, '#cdd9f5', 'center', '500');
-  txt(c, '剩下的楼，你来爬。', W / 2, 438, 16, '#cdd9f5', 'center', '500');
-  txt(c, '硅基社会建好了平台、车、电梯和一切——除了最后 50 米。人类，是不可自动化的最后一段路。', W / 2, 472, 10.5, '#6f7fa8', 'center', '500');
-
-  // 开始按钮（呼吸）
-  const pulse = 0.5 + 0.5 * Math.sin(G.t * 3.2);
-  c.save();
-  c.shadowColor = 'rgba(70,180,255,' + (0.35 + pulse * 0.35).toFixed(2) + ')'; c.shadowBlur = 26 + pulse * 16;
-  drawBtn(c, 232, 560, 236, 62, '开始上班', 'primary', () => beginRun());
-  c.restore();
-  txt(c, TOUCH ? '点按钮 · 或直接点屏幕开始' : '点按钮 · 或按空格开始', W / 2, 642, 12, '#7f8cb3', 'center', '500');
+  txt(c,'幸 福 里    /    最 后 五 十 米',350,34,16,'#83ecff','center','800');
+  c.save(); c.translate(345,151); c.transform(1,-.05,-.12,1,0,0);
+  c.font='1000 119px '+FONT_SANS; c.textAlign='center'; c.lineJoin='round';
+  const tg=c.createLinearGradient(0,-100,0,8);
+  tg.addColorStop(0,'#fffde5'); tg.addColorStop(.43,'#fff1a4'); tg.addColorStop(1,'#ffaf28');
+  for(const [offset,width,col] of [[7,18,'#0c1029'],[8,9,'#d65121'],[0,11,'#211633'],[0,4,tg]]) {
+    c.strokeStyle=col; c.lineWidth=width; c.strokeText('小区员',0,offset);
+  }
+  c.fillStyle=tg; c.fillText('小区员',0,0); c.restore();
+  c.save(); c.translate(350,195); c.rotate(-.048);
+  rr(c,-167,-17,334,34,8); c.fillStyle='#101533'; c.fill();
+  txt(c,'机器人包送到楼下，剩下的你来。',0,7,19,'#fff6d4','center','800'); c.restore();
+  txt(c,'全 城 无 人 配 送     ·     在 岗 人 类   1   名',350,544,16,'#ffdf93','center','800');
+  c.save(); c.shadowColor='#ffb33755'; c.shadowBlur=16+6*Math.sin(G.t*3);
+  rr(c,169,566,362,67,19); c.fillStyle='#b05725'; c.fill(); c.restore();
+  drawBtn(c,169,560,362,66,'', 'gold',beginRun);
+  txt(c,'打卡上班',335,603,29,'#281c2a','center','900');
+  txt(c,'»',431+4*Math.sin(G.t*4),602,32,'#6b3518','center','900');
 
   // 前员工手册（局外养成）：活过一个月 +1 培训点，回这里加点 / 退点
   const sum = metaSummary();
   // v0.25：Toy 容器内多一个「排行榜」入口（共 5 个按钮，略窄一些）；不在 Toy 里保持原来 4 个
   const closeOther = (keep) => { G.metaOpen = (keep === 'meta'); G.dirOpen = (keep === 'dir'); G.achOpen = (keep === 'ach'); G.cameoOpen = (keep === 'cameo'); RANK.open = (keep === 'rank'); };
   const tBtn = RANK.avail ? { n: 5, w: 122, g: 6, x0: 30 } : { n: 4, w: 148, g: 8, x0: 42 };
-  const tb = (i, label, gold, fn) => drawBtn(c, tBtn.x0 + i * (tBtn.w + tBtn.g), 658, tBtn.w, 34, label, gold ? 'gold' : 'ghost', fn);
-  tb(0, '传承手册' + (META.points > 0 ? '·' + META.points + '点' : (sum ? '·已生效' : '')), META.points > 0, () => { closeOther('meta'); Snd.click(); });
-  tb(1, '通讯录 ' + dirCount() + '/48', dirCount() >= 48, () => { closeOther('dir'); Snd.click(); });
-  tb(2, '业绩 ' + achCount() + '/' + ACHIEVEMENTS.length, achCount() >= ACHIEVEMENTS.length, () => { closeOther('ach'); Snd.click(); });
-  tb(3, '彩蛋 ' + cameoMetCount() + '/' + CAMEOS.length, cameoMetCount() >= CAMEOS.length, () => { closeOther('cameo'); Snd.click(); });
-  if (RANK.avail) tb(4, '排行榜', false, () => { closeOther('rank'); Snd.click(); if (!RANK.list && !RANK.listLoading) rankLoadList(); });
-  if (sum) txt(c, '已生效：' + sum + ' · 累计培训点 ' + META.total, W / 2, 706, 11, '#8fd8b8', 'center', '500');
-
-  // 上一位
-  const prev = loadPartner() - 1;
-  txt(c, '上一位伙伴 · 工号 #' + prev + ' · 状态：已离线', W / 2, 732, 12.5, '#8d9ac0', 'center', '500');
-  txt(c, '（上一位去哪了，没人提；但他的经验被平台收编成了《前员工手册》）', W / 2, 750, 10.5, '#5c6890', 'center', '400');
-
-  // 操作提示
-  txt(c, TOUCH ? '屏幕下方按键：移动 / 上下 / 跑 / 行动 / 药剂' : 'A D / ← → 移动 · Shift 跑 · W S / ↑ ↓ 上下楼、电梯里选楼层', W / 2, 790, 12.5, '#95a6cc', 'center', '500');
-  txt(c, TOUCH ? '竖屏游玩体验最佳' : '空格 接单/送达/进出电梯/喝退猫 · F 打电话 · E 喝药剂 · P 暂停 · M 静音', W / 2, 812, 12.5, '#95a6cc', 'center', '500');
-  txt(c, '背景音乐由 AI 生成（海绵音乐）', W / 2, 830, 9.5, '#4f5b82', 'center', '400');
-  txt(c, 'v0.25 试玩原型 · 手机竖屏放大镜头 · B 站 Toy 综合榜 · 猫娘计划彩蛋 · 月度新玩意', W / 2, 843, 10, '#4f5b82', 'center', '400');
+  const tb = (i, label, gold, fn) => {
+    const x=tBtn.x0+i*(tBtn.w+tBtn.g);
+    const icons=['icon_energy','deco_note','icon_parcel','prop_cat','icon_bag'];
+    drawBtn(c,x,658,tBtn.w,78,'','ghost',fn);
+    hudIcon(c,icons[i],x+tBtn.w/2-17,665,34);
+    txt(c,label,x+tBtn.w/2,721,16,gold?'#ffdb73':'#e0ecff','center','800');
+  };
+  tb(0, '培训 ' + META.points + ' 点', META.points > 0, () => { closeOther('meta'); Snd.click(); });
+  tb(1, '住户 '+dirCount()+'/48',dirCount()>=48, () => { closeOther('dir'); Snd.click(); });
+  tb(2, '业绩 '+achCount()+'/'+ACHIEVEMENTS.length, achCount()>=ACHIEVEMENTS.length, () => { closeOther('ach'); Snd.click(); });
+  tb(3, '相册 '+cameoMetCount()+'/'+CAMEOS.length, cameoMetCount()>=CAMEOS.length, () => { closeOther('cameo'); Snd.click(); });
+  if (RANK.avail) tb(4, '排行榜', false, () => { RANK.confirmUntil=0; closeOther('rank'); Snd.click(); if (!RANK.listLoading) rankLoadList(); });
+  txt(c,TOUCH?'车边长按接单，坐电梯或爬楼，按门牌送达。':'方向键 移动 / 选层　 空格 接单 / 进出电梯 / 交货　 Shift 跑',350,772,16,'#c6d7ff','center','600');
+  txt(c,TOUCH?'每班两分钟，每月两班。先挣够房租，再想想明年。':'F 电话　 E 药剂　 P 暂停　 M 静音　 空格开始',350,799,15,'#95abd8','center','600');
+  txt(c,'v0.26.1   /   背景音乐：海绵音乐 AI   ·   '+(sum?'已培训：'+sum:'上一位伙伴已离线，经验已转入培训手册。'),350,837,12,'#758bb9','center','500');
 }
 
 function drawMealIcon(c, x, y, i, a) {
@@ -5558,42 +5741,44 @@ function drawMealIcon(c, x, y, i, a) {
 }
 
 function drawIntro(c) {
-  c.fillStyle = 'rgba(4,8,18,0.76)'; c.fillRect(0, 0, W, H);
-  const x = 60, y = 146, w = 580, h = 486;
+  const offer=contractOffer(), m=G.month, C=CONFIG;
+  const fixed=C.rentBase+C.utilBase+C.propertyBase+C.uniformFee+(m-1)*(C.rentGrow+C.utilGrow+C.propertyGrow)-G.monthAid;
+  c.fillStyle = 'rgba(4,8,18,0.80)'; c.fillRect(0, 0, W, H);
+  const x = 30, y = 33, w = 640, h = 794;
   c.save(); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 30; c.shadowOffsetY = 10;
   rr(c, x, y, w, h, 24); c.fillStyle = '#131b35'; c.fill();
   c.restore();
   rr(c, x, y, w, h, 24); c.strokeStyle = 'rgba(90,125,235,0.45)'; c.lineWidth = 1.5; c.stroke();
 
-  txt(c, '第 ' + G.month + ' 月 · 第 ' + G.shift + ' 班', W / 2, y + 46, 32, '#ffffff', 'center', '800');
-  txt(c, '亲爱的伙伴，新班次即将开始，请做好准备。', W / 2, y + 72, 12.5, '#8fa0cc', 'center', '500');
+  txt(c, '第 '+m+' 月  /  第 '+G.shift+' 班',x+30,y+49,31,'#fff7df','left','900');
+  txt(c,'工号 #'+G.partnerNo+'    ·    现金 '+fmtY(G.money),x+w-30,y+46,17,'#ffdf86','right','800');
+  txt(c, DISPATCH[m-1], x+30, y + 82, 16.5, '#9be8ff', 'left', '700');
 
   // 提示文案
-  c.font = '500 13.5px ' + FONT_SANS;
-  const lines = wrapLines(c, G.introTip, w - 80).slice(0, 2);
-  lines.forEach((ln, i) => txt(c, ln, W / 2, y + 96 + i * 19, 13.5, '#dbe6ff', 'center', '500'));
+  c.font = '500 15px ' + FONT_SANS;
+  const lines = wrapLines(c, G.introTip, w - 60).slice(0, 2);
+  lines.forEach((ln, i) => txt(c, ln, x+30, y + 111 + i * 20, 15, '#dbe6ff', 'left', '500'));
 
   // 本月新规（第 2 个月起每月一条；第 1 个月是试用期）
-  const bx = x + 34, by = y + 130, bw = w - 68, bh = 26;
+  const bx = x + 30, by = y + 149, bw = w - 60, bh = 34;
   rr(c, bx, by, bw, bh, 8);
   if (G.rule) {
     const rc = G.rule.tone === 'good' ? '#59e08f' : G.rule.tone === 'bad' ? '#ff8a7a' : '#ffd08a';
     c.fillStyle = G.rule.tone === 'good' ? 'rgba(50,140,100,0.16)' : G.rule.tone === 'bad' ? 'rgba(180,70,60,0.16)' : 'rgba(180,140,60,0.14)'; c.fill();
     c.strokeStyle = rc + '88'; c.lineWidth = 1; c.stroke();
-    let tx = bx + 10;
-    txt(c, '本月新规', tx, by + 17, 10.5, rc, 'left', '800'); tx += textW(c, '本月新规', 10.5, '800') + 7;
-    txt(c, '《' + G.rule.name + '》', tx, by + 17.5, 11.5, '#ffffff', 'left', '800'); tx += textW(c, '《' + G.rule.name + '》', 11.5, '800') + 4;
-    txt(c, G.rule.desc, tx, by + 17.3, 10.5, '#c9d6f5', 'left', '500');
+    const rule='本月 · '+G.rule.name+'  /  '+G.rule.desc;
+    txt(c,rule,350,by+23,Math.min(15,15*(bw-20)/textW(c,rule,15,'700')),rc,'center','700');
   } else {
     c.fillStyle = 'rgba(90,110,160,0.12)'; c.fill();
     c.strokeStyle = 'rgba(110,135,190,0.35)'; c.lineWidth = 1; c.stroke();
-    txt(c, '试用期 · 本月暂无新规（下月起，平台每月送来一条「新规」）', W / 2, by + 17, 11, '#8fa3cf', 'center', '600');
+    txt(c, '试用期  /  两班后结账，钱不够就得搬走。每月结清可得 1 培训点。',350,by+22,15,'#b9c9ec','center','600');
   }
 
   // —— 班前餐 ——
-  txt(c, '先垫垫肚子：吃多少，这班就从多少体力开始', W / 2, y + 182, 13.5, COL.gold, 'center', '700');
-  const meals = CONFIG.meals, cw = 168, ch = 112, gap = 12;
-  const cx0 = W / 2 - (meals.length * cw + (meals.length - 1) * gap) / 2, cy0 = y + 190;
+  txt(c, '01    班前餐', bx, y + 218, 19, COL.gold, 'left', '800');
+  txt(c,'快递槽 '+G.carryMax+' 格   ·   房租、物业、水电及工服 '+fmtY(fixed),640,y+218,15,'#c1cee9','right','600');
+  const meals = CONFIG.meals, cw = 186, ch = 112, gap = 11;
+  const cx0 = bx, cy0 = y + 231;
   const selIdx = mealIndexAffordable();
   meals.forEach((m, i) => {
     const cx = cx0 + i * (cw + gap);
@@ -5603,13 +5788,13 @@ function drawIntro(c) {
     c.fillStyle = sel ? 'rgba(38,74,140,0.95)' : 'rgba(22,32,62,0.95)'; c.fill();
     c.strokeStyle = sel ? '#66dbff' : 'rgba(92,118,190,0.45)'; c.lineWidth = sel ? 2.4 : 1.2; c.stroke();
     drawMealIcon(c, cx + 32, cy0 + 30, i, afford ? 1 : 0.35);
-    txt(c, m.name, cx + 58, cy0 + 34, 21, afford ? '#ffffff' : '#6b7799', 'left', '800');
-    txt(c, fmtY(m.cost), cx + cw - 14, cy0 + 34, 16, afford ? COL.gold : '#7c6b4a', 'right', '800', 'mono');
-    txt(c, '开局体力 ' + m.stamina, cx + 16, cy0 + 64, 12, afford ? '#bcd3ff' : '#5d6a8f', 'left', '600');
+    txt(c, m.name, cx + 53, cy0 + 35, 21, afford ? '#ffffff' : '#6b7799', 'left', '800');
+    txt(c, fmtY(m.cost), cx + cw - 21, cy0 + 36, 17, afford ? COL.gold : '#7c6b4a', 'right', '800', 'mono');
+    txt(c, '开局体力 ' + m.stamina, cx + 16, cy0 + 64, 15, afford ? '#bcd3ff' : '#5d6a8f', 'left', '600');
     rr(c, cx + 16, cy0 + 72, cw - 32, 8, 4); c.fillStyle = 'rgba(8,14,30,0.7)'; c.fill();
     rr(c, cx + 16, cy0 + 72, Math.max(6, (cw - 32) * (m.stamina / 100)), 8, 4);
     c.fillStyle = m.stamina >= 100 ? '#59e08f' : m.stamina >= 80 ? '#8fe05e' : '#ffb347'; c.fill();
-    txt(c, afford ? m.blurb : '余额不足', cx + 16, cy0 + 98, 11, afford ? '#8fa3cf' : '#ff8a7a', 'left', '500');
+    txt(c, afford ? m.blurb : '余额不足', cx + 16, cy0 + 100, 13, afford ? '#b2c4e0' : '#ff8a7a', 'left', '500');
     if (sel) {
       c.fillStyle = '#66dbff'; c.beginPath(); c.arc(cx + cw - 16, cy0 + 14, 9, 0, 7); c.fill();
       c.strokeStyle = '#041226'; c.lineWidth = 2.2; c.lineCap = 'round';
@@ -5619,25 +5804,40 @@ function drawIntro(c) {
   });
 
   // —— 今日目标（三选一）：达标下班发奖金，没达标不扣 ——
-  txt(c, '今日目标：本班送达达标就发奖金（完不成不罚）', W / 2, y + 324, 13, COL.gold, 'center', '700');
-  const goals = CONFIG.goals, gw = 172, gh = 30, gg = 11, gx0 = W / 2 - (goals.length * gw + (goals.length - 1) * gg) / 2, gy = y + 331;
+  txt(c,'02    今日目标',bx,y+382,19,COL.gold,'left','800');
+  txt(c,'达标发奖金，未达标不罚',640,y+382,15,'#c1cee9','right','600');
+  const goals = CONFIG.goals, gw = cw, gh = 58, gg = gap, gx0 = bx, gy = y + 396;
   goals.forEach((g, i) => {
     const gx = gx0 + i * (gw + gg), sel = G.goalIdx === i;
     rr(c, gx, gy, gw, gh, 10);
     c.fillStyle = sel ? 'rgba(255,190,80,0.22)' : 'rgba(22,32,62,0.9)'; c.fill();
     c.strokeStyle = sel ? '#ffcf6a' : 'rgba(92,118,190,0.4)'; c.lineWidth = sel ? 2 : 1.1; c.stroke();
-    txt(c, g.name, gx + 12, gy + 20, 12.5, sel ? '#ffe2a0' : '#b9c6e6', 'left', '800');
-    txt(c, '≥' + g.at + ' 单', gx + 52, gy + 20, 11.5, sel ? '#ffffff' : '#9fb0d8', 'left', '700', 'mono');
-    txt(c, '奖 ' + fmtY(g.amt), gx + gw - 12, gy + 20, 11.5, sel ? COL.gold : '#8fa3cf', 'right', '800', 'mono');
+    txt(c, g.name+'  '+g.at+' 单', gx + 13, gy + 35, 17, sel ? '#ffe2a0' : '#b9c6e6', 'left', '800');
+    txt(c, '+' + fmtY(g.amt), gx + gw - 13, gy + 35, 17, sel ? COL.gold : '#a0b8dd', 'right', '800', 'mono');
     regBtn(gx, gy, gw, gh, () => { if (G.goalIdx !== i) { G.goalIdx = i; Snd.tick(); } }, false);
   });
 
-  // 状态行
-  const meal = meals[selIdx];
-  txt(c, '餐费 ' + fmtY(meal.cost) + ' · 现金 ' + fmtY(G.money) + ' → ' + fmtY(G.money - meal.cost) + ' · 开局体力 ' + meal.stamina, W / 2, y + 384, 12.5, '#a9c2ff', 'center', '600');
-  txt(c, G.shift <= 1 ? ('本月快递槽 ' + G.carryMax + ' 格 · 外卖槽 ' + CONFIG.maxFood + ' 格 · 月底结账') : '本月第 2 班 · 下班后结账', W / 2, y + 403, 11.5, G.carryMax < CONFIG.maxOrders ? '#ffb347' : '#7f8cb3', 'center', '600');
-
-  drawBtn(c, W / 2 - 110, y + 414, 220, 48, '开始上班', 'primary', () => startShift(), TOUCH ? '点卡片选餐/目标 · 点按钮开工' : '← → 选餐 · 1/2/3 选目标 · 空格开工');
+  txt(c,'03    这班帮谁？',bx,y+491,19,COL.gold,'left','800');
+  txt(c,'累计 12 次，年末见分晓',640,y+491,15,'#c1cee9','right','600');
+  const choose=(side,x1,title,col,a,b,total)=>{
+    const selected=G.route===side, top=y+505;
+    rr(c,x1,top,284,116,14);
+    c.fillStyle=selected?col+'20':'#172242'; c.fill();
+    c.lineWidth=selected?2.5:1; c.strokeStyle=selected?col:'#465684'; c.stroke();
+    txt(c,(selected?'● ':'○ ')+title,x1+15,top+31,20,col,'left','800');
+    txt(c,'× '+total,x1+266,top+30,17,col,'right','800','mono');
+    txt(c,a,x1+15,top+65,16,'#f6f8ff','left','700');
+    txt(c,b,x1+15,top+94,15,'#c3d3ef','left','600');
+    regBtn(x1,top,284,116,()=>{G.route=side; Snd.tick();});
+  };
+  choose('neighbors',bx,'街坊互助','#78f9cf', '捎'+offer.note[0]+'到 '+offer.box.no+' 空房',
+    '抵租 ¥35  ·  '+(G.shift===1?'回 32 体力':'本班订单 +12 秒'),G.stamps);
+  choose('platform',356,'训练机器人','#ffbc78','亲送 '+offer.need+' 单，另得 '+fmtY(offer.cash),
+    '下班后机器提速至 +'+Math.min(30,(G.samples+1)*2)+'%',G.samples);
+  const tip=G.route==='neighbors'?'东西已带上，去绿信封处按行动。没捎到不罚。':'平台收集送货路线。投柜不算，机器人第 5 月上岗。';
+  txt(c,tip,350,y+652,16,'#cfdbf7','center','600');
+  drawBtn(c,160,y+676,380,64,'开工   /   餐后 '+fmtY(G.money-meals[selIdx].cost),'gold',startShift);
+  txt(c, TOUCH?'点卡片选择 · 可随时暂停查看操作':'← → 选餐    1 / 2 / 3 选目标    Q 切换帮手    空格开工',350,y+771,15,'#9fb3db','center','600');
 }
 
 function drawShiftEnd(c) {
@@ -5649,41 +5849,48 @@ function drawShiftEnd(c) {
     ['好评 / 差评', (ss.good || 0) + ' / ' + (ss.bad || 0) + ((ss.tips || 0) > 0 ? '  +' + fmtY(ss.tips) : '')],
     ['超时扣款', ss.overtime + ' 次'],
   ];
+  if (ss.robotFee > 0) rows.push(['机器人碰撞赔偿（已扣）', '−' + fmtY(ss.robotFee), '#ff9486']);
   if (ss.errands > 0) rows.push(['代购送达', ss.errands + ' 单', '#9fe8ff']);
+  const job = G.contract;
+  if (job && job.done) rows.push(job.route === 'neighbors'
+    ? ['街坊签名 ' + G.stamps + (G.stamps>=12?' · 已达标':' / 12'), '房租 −¥35', '#8ff0b6']
+    : ['示范 ×'+G.samples+' · 机器提速 ' + Math.min(30,G.samples*2) + '%', '+' + fmtY(job.cash), '#ffd571']);
+  else if (job) rows.push([job.route==='neighbors'?'街坊捎件':'路线示范 '+job.count+'/'+job.need,'未完成 · 免罚']);
   if (ss.abandoned > 0) rows.push(['未完成作废', ss.abandoned + ' 单']);
   if (ss.comboBonus > 0) rows.push(['连击补贴（最高 ' + (G.comboBest || 0) + ' 连）', '+' + fmtY(ss.comboBonus), '#8ff0b6']);
   if (ss.bonus > 0) rows.push(['奋斗者激励（' + ss.delivered + ' 单）', '+' + fmtY(ss.bonus), '#8ff0b6']);
   const gname = CONFIG.goals[ss.goalIdx] ? CONFIG.goals[ss.goalIdx].name : '目标';
   rows.push(['今日目标·' + gname + '（≥' + ss.goalAt + ' 单）',
     ss.goalHit ? '达标 +' + fmtY(ss.goalPay) : '差 ' + Math.max(0, ss.goalAt - ss.delivered) + ' 单', ss.goalHit ? '#8ff0b6' : '#8a90a8']);
-  const extra = Math.max(0, rows.length - 4) * 24;
-  const x = 130, y = 244 - extra, w = 440, h = 368 + extra;
+  const gap=30, h=288+rows.length*gap, y=(H-h)/2, x=74, w=W-2*x;
   c.save(); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 30; c.shadowOffsetY = 10;
   rr(c, x, y, w, h, 24); c.fillStyle = '#131b35'; c.fill();
   c.restore();
   rr(c, x, y, w, h, 24); c.strokeStyle = 'rgba(90,125,235,0.45)'; c.lineWidth = 1.5; c.stroke();
 
   txt(c, '下 班 了', W / 2, y + 66, 36, '#ffffff', 'center', '800');
-  txt(c, '亲爱的伙伴：本班次已结束，辛苦了。', W / 2, y + 96, 13, '#8fa0cc', 'center', '500');
+  const note=job && job.done ? (job.route==='neighbors'?job.note[1]:'机器人已保存这条路线。它说，下次可以自己去了。'):'亲爱的伙伴：本班次已结束，辛苦了。';
+  txt(c, note, W / 2, y + 96, 16, '#b1c6ef', 'center', '600');
   dashH(c, x + 46, x + w - 46, y + 118, 'rgba(140,165,235,0.3)');
 
-  const gap = rows.length > 6 ? 21 : 24, top = y + 146;
+  const top = y + 155;
   rows.forEach((r, i) => {
-    txt(c, r[0], x + 64, top + i * gap, 13.5, r[2] ? '#9fd8b8' : '#93a3cc', 'left', '500');
+    txt(c, r[0], x + 52, top + i * gap, 17, r[2] || '#c2d2f5', 'left', '600');
     const bad = (i === 3 && ss.overtime > 0) || (i === 2 && (ss.bad || 0) > 0);
-    txt(c, r[1], x + w - 64, top + i * gap, 15, r[2] ? r[2] : (bad ? '#ff8a7a' : '#ffffff'), 'right', '700', 'mono');
+    txt(c, r[1], x + w - 52, top + i * gap, 18, r[2] ? r[2] : (bad ? '#ff8a7a' : '#ffffff'), 'right', '700', 'mono');
   });
 
   const last = G.shift >= CONFIG.shiftsPerMonth;
-  drawBtn(c, W / 2 - 112, y + h - 86, 224, 52, last ? '月底结账' : '下一班', last ? 'gold' : 'primary', () => shiftEndContinue(), TOUCH ? '' : '空格 / 点击');
+  txt(c,'现有现金 '+fmtY(G.money),350,y+h-126,18,COL.gold,'center','800');
+  drawBtn(c, W / 2 - 148, y + h - 100, 296, 60, last ? '月底结账' : '下一班', last ? 'gold' : 'primary', shiftEndContinue, TOUCH ? '' : '空格 / 点击');
 }
 
 /* ============================ 画面：账单 ============================ */
 function billLayout(b) {
-  const pw = 424, px = (W - pw) / 2, rowH = 27, headH = 106;
-  const n = b.lines.length, extra = b.lines.some(l => l.vol) ? 0 : 0;
+  const pw = 578, px = (W - pw) / 2, rowH = Math.min(31, Math.floor(420/b.lines.length)), headH = 106;
+  const n = b.lines.length;
   const footH = 160;
-  const ph = headH + (n + extra) * rowH + 40 + footH;
+  const ph = headH + n * rowH + 40 + footH;
   const py = Math.max(HUD_H + 8, (H - ph) / 2 + 4);
   return { pw, px, py, rowH, headH, ph, n, footH };
 }
@@ -5720,10 +5927,11 @@ function drawBill(c) {
     const ry = L.py + L.headH + i * L.rowH + 19;
     const unpaid = ln.vol && !b.volPay;
     const soft = unpaid || ln.info;
-    txt(c, ln.name, L.px + 26, ry, 14, soft ? (ln.info ? '#6d6553' : '#9a8f7a') : '#2b261e', 'left', '600');
+    txt(c, ln.name, L.px + 26, ry, 16, soft ? (ln.info ? '#6d6553' : '#9a8f7a') : '#2b261e', 'left', '600');
     if (ln.note) {
-      const nw = textW(c, ln.name, 14, '600');
-      txt(c, ln.note, L.px + 26 + nw + 4, ry, 10, '#958a76', 'left', '500');
+      const nw = textW(c, ln.name, 16, '600');
+      const size=Math.min(13,13*(L.pw-140-nw)/textW(c,ln.note,13,'500'));
+      txt(c, ln.note, L.px + 26 + nw + 4, ry, size, '#766953', 'left', '500');
     }
     let amt = ln.amt;
     if (ln.vol) amt = b.volPay ? ln.amt : 0;
@@ -5739,9 +5947,10 @@ function drawBill(c) {
   const footY = L.py + L.headH + b.lines.length * L.rowH + 26;
   if (!allDone) {
     // 打印动画：光标
-    if (Math.floor(b.t * 3) % 2 === 0) {
+    if (Math.floor(G.t * 3) % 2 === 0) {
       c.fillStyle = '#3a3328'; c.fillRect(L.px + 26, L.py + L.headH + b.printed * L.rowH + 6, 9, 14);
     }
+    drawBtn(c,220,L.py+L.ph-164,260,50,TOUCH?'展开整张账单':'展开整张账单  /  空格','primary',onBillConfirm);
     return;
   }
 
@@ -5768,14 +5977,14 @@ function drawBill(c) {
       }
       txt(c, b.volPay ? '自愿缴纳「热爱工作证明费」 ¥' + CONFIG.voluntaryFee : '本月不缴「热爱工作证明费」（下月派单变少）', tx + 38, ty + 22, 12.5, '#3a3328', 'left', '600');
       txt(c, '点此切换', tx + tw - 10, ty + 22, 10.5, '#9a8f7a', 'right', '500');
-      regBtn(tx, ty, tw, th, () => toggleVol());
+      regBtn(tx, ty-7, tw, th+14, toggleVol);
       ty += th + 12;
     } else ty -= 4;
 
     const enough = G.money + 1e-9 >= total;
-    const label = '确认支付 ' + fmtY(total);
-    drawBtn(c, L.px + 70, ty + 2, L.pw - 140, 46, label, enough ? 'primary' : 'gold', () => confirmPay());
-    if (!enough) txt(c, '余额 ' + fmtY(G.money) + '，好像不太够……', W / 2, ty + 66, 11.5, '#c0493a', 'center', '600');
+    const label = enough ? '确认支付 ' + fmtY(total) : '余额不足 · 结束本局';
+    drawBtn(c, L.px + 70, ty + 2, L.pw - 140, 50, label, enough ? 'primary' : 'gold', onBillConfirm);
+    if (!enough) txt(c, b.volPay && G.money+CONFIG.voluntaryFee+1e-9>=total?'取消上方自愿费就能付清账单！':'还差 '+fmtY(r1(total-G.money))+'，确认后将搬离小区。', W / 2, ty + 71, 15, '#b4382b', 'center', '700');
     else txt(c, TOUCH ? '点击按钮支付' : '空格 / 点击按钮支付', W / 2, ty + 66, 11, '#958a76', 'center', '500');
   } else {
     // 盖章动画
@@ -5828,12 +6037,20 @@ function drawCert(c) {
 
   // 按钮
   drawBtn(c, 118, 646, 220, 58, '见好就收', G.certSel === 0 ? 'gold' : 'ghost', () => { G.certSel = 0; certConfirm(); }, '结局：优秀伙伴');
-  drawBtn(c, 362, 646, 220, 58, '继续奋斗', G.certSel === 1 ? 'gold' : 'ghost', () => { G.certSel = 1; Snd.click(); }, '冲击第 12 个月');
+  drawBtn(c, 362, 646, 220, 58, '继续奋斗', G.certSel === 1 ? 'gold' : 'ghost', () => { G.certSel = 1; certConfirm(); }, '冲击第 12 个月');
   txt(c, TOUCH ? '点按钮选择' : '← → 选择 · 空格确认', W / 2, 748, 12, '#8d9ac0', 'center', '500');
 }
 
 /* ============================ 画面：结局 ============================ */
 const ENDINGS = {
+  neighbors: {
+    title:'小区合伙人', color:'#75ffd3', stamp:'已入伙',
+    lines:['平台撤销了你的岗位。楼下却亮着灯。','门口贴着一张手写的排班表，你的名字排在周二。','周一呢？他们说，周一你休息。'],
+  },
+  trainer: {
+    title:'最佳带教师傅', color:'#ffbf68', stamp:'已学会',
+    lines:['最后一台机器人学会了你的敲门声。','它替你送完最后一单，回头说了声「辛苦了」。','这句话，也是跟你学的。'],
+  },
   offline: {
     title: '该伙伴已离线', color: '#ff7a7a', stamp: '已离线',
     lines: ['系统正在为您匹配新的伙伴……', '请稍候，下一位已经在门口了。'],
@@ -5848,7 +6065,7 @@ const ENDINGS = {
   },
   cert: {
     title: '优秀伙伴', color: '#ffd35a', stamp: '已结业',
-    lines: ['你活过了六个月。奖状已寄出，', '工本费 ¥2 从工资里扣了。'],
+    lines: ['你活过了六个月。奖状已寄出，', '工本费 ' + fmtY(CONFIG.certificateFee) + ' 从工资里扣了。'],
   },
   replaced: {
     title: '岗位优化通知', color: '#8fb3ff', stamp: '已取代',
@@ -5867,7 +6084,7 @@ function drawEnding(c) {
 
   // 标题
   c.save(); c.shadowColor = E.color; c.shadowBlur = 24;
-  txt(c, E.title, W / 2, 168, 46, E.color, 'center', '900');
+  txt(c, E.title, W / 2, 168, Math.min(46,345/E.title.length), E.color, 'center', '900');
   c.restore();
   // 盖戳
   c.save(); c.translate(W / 2 + 232, 150); c.rotate(0.18); c.globalAlpha = 0.9;
@@ -5877,7 +6094,7 @@ function drawEnding(c) {
   c.restore();
 
   // 文案
-  E.lines.forEach((ln, i) => txt(c, ln, W / 2, 222 + i * 26, 15.5, '#c3cfea', 'center', '500'));
+  E.lines.forEach((ln, i) => txt(c, ln, W / 2, 218 + i * 30, 18, '#dce6ff', 'center', '600'));
   if (G.ending === 'offline') {
     txt(c, '下一位工号：#', W / 2 - 4, 222 + E.lines.length * 26 + 16, 14, '#8d9ac0', 'right', '500');
     txt(c, String(G.partnerNo + 1), W / 2, 222 + E.lines.length * 26 + 16, 16, '#ffffff', 'left', '800', 'mono');
@@ -5888,6 +6105,7 @@ function drawEnding(c) {
   }
 
   // 结算面板
+  txt(c, '街坊签名  ' + G.stamps + '     /     已上传路线  ' + G.samples, W / 2, 344, 16, '#ffdb84', 'center', '700');
   const px = 110, py = 372, pw = 480, ph = 256;
   rr(c, px, py, pw, ph, 18); c.fillStyle = 'rgba(17,25,50,0.94)'; c.fill();
   rr(c, px, py, pw, ph, 18); c.strokeStyle = 'rgba(80,110,200,0.4)'; c.lineWidth = 1.5; c.stroke();
@@ -5909,7 +6127,8 @@ function drawEnding(c) {
     txt(c, r[0], px + 34, ry, 14, i === 5 ? '#ffe6a0' : '#93a3cc', 'left', i === 5 ? '700' : '500');
     txt(c, r[1], px + pw - 34, ry + 1, i === 5 ? 19 : 16, r[2], 'right', '800', 'mono');
   });
-  txt(c, '工号 #' + G.partnerNo + ' · 止步于第 ' + G.month + ' 月', W / 2, py + ph + 26, 12, '#6f7ba3', 'center', '500');
+  txt(c, '工号 #' + G.partnerNo + ' · 已结清 ' + rankMonths() + ' 个月账单', W / 2, py + ph + 26, 14, '#9cadd5', 'center', '500');
+  drawBtn(c, 240, 788, 220, 46, '回到标题 · 培训加点', 'ghost', backToTitle);
 
   // —— v0.25：Toy 排行榜（只在 Toy 容器里出现）——
   const RK = (RANK.avail && RANK.run) ? RANK.run : null;
@@ -5928,15 +6147,13 @@ function drawEnding(c) {
       drawBtn(c, 182, 720, 156, 48, '上榜', 'gold', () => { saveRankConsent(true); RANK.my = null; rankLoadMy(); rankSubmit(); Snd.click(); });
       drawBtn(c, 362, 720, 156, 48, '不上榜', 'ghost', () => { saveRankConsent(false); Snd.click(); });
     } else {
-      txt(c, msg, W / 2, 696, 12, RK.status === 'err' ? '#ff9a8a' : '#9fb0d8', 'center', '600');
+      txt(c, RANK.syncErr || msg, W / 2, 696, 13, RK.status === 'err' || RANK.syncErr ? '#ff9a8a' : '#9fb0d8', 'center', '600');
       drawBtn(c, 210, 716, 280, 58, '再来一局', 'primary', () => restart());
     }
   } else {
     // 再来一局
     drawBtn(c, 210, 716, 280, 58, '再来一局', 'primary', () => restart());
   }
-  txt(c, '下一位伙伴 · 工号 #' + (G.partnerNo + 1), W / 2, 798, 12, '#8d9ac0', 'center', '500');
-  txt(c, TOUCH ? '点按钮重新开始' : '空格 / 点击按钮重新开始', W / 2, 820, 11, '#5c6890', 'center', '400');
 }
 
 /* ============================ v0.25：B 站 Toy 排行榜（综合榜 · 榜位 1） ============================ */
@@ -5944,10 +6161,10 @@ function drawEnding(c) {
 // 积分 = 存活月数 × 1000000 + min(max(余钱, 0), 999999)。Toy 分数必须是 ±16,777,215 内的整数；满 12 个月最高约 1300 万分级。
 // 存活月数按「已结清的账单」算（中途倒下不算没付清的那个月）；同月比余钱，余钱为负按 0。
 // 榜单公开显示 B 站昵称和头像；首次上榜要玩家明确同意，之后每局结束自动提交；可在标题页「排行榜」里退出并清空。
-const RANK_BOARD = 1, RANK_CONSENT_KEY = 'xqy_rank_consent_v1', RANK_LS_KEY = 'xqy_rank_ok_v1';
+const RANK_BOARD = 1, RANK_CONSENT_KEY = 'xqy_rank_consent_v1';
 const RANK = { avail: false, consent: null, period: 'all', open: false, list: null, listErr: '', listLoading: false, my: null, myErr: '', run: null };
 const RANK_AV = {};
-function inToyHost() { try { return !!(window.toy && (window.__toyMock || window.self !== window.top)); } catch (e) { return false; } }
+function inToyHost() { try { return !!(window.toy && (window.self !== window.top)); } catch (e) { return false; } }
 function rankMonths() { return Math.max(0, Math.min(CONFIG.endMonth, (G.month || 1) - 1)); }
 function rankScoreOf(months, money) { return months * 1000000 + Math.max(0, Math.min(999999, Math.round(money || 0))); }
 function rankDecode(score) { const s = Math.max(0, Math.round(score || 0)); const m = Math.floor(s / 1000000); return { months: m, money: s - m * 1000000 }; }
@@ -5976,25 +6193,48 @@ function rankAvatar(url) {
   if (im === undefined) { im = new Image(); RANK_AV[url] = im; im.src = url; }
   return im;
 }
-// —— 参与同意（云存档 + 本地兜底；只有明确同意才自动提交） ——
+// 设备可能共用，只有本次明确选择或当前账号的云端记录可以授权。
+let consentVersion = 0, rankWrites = Promise.resolve(), pendingScore = Promise.resolve();
+let listVersion=0, myVersion=0;
 function loadRankConsent() {
-  let local = null;
-  try { local = localStorage.getItem(RANK_LS_KEY); } catch (e) {}
-  RANK.consent = local === '1' ? true : (local === '0' ? false : null);
+  const version = ++consentVersion;
+  RANK.consent = null;
   if (!RANK.avail || !window.toy.getCloudStorage) return;
   try {
     window.toy.getCloudStorage([RANK_CONSENT_KEY]).then(res => {
+      if (version !== consentVersion) return;
       const v = res && res[RANK_CONSENT_KEY];
       if (v === 'on') RANK.consent = true; else if (v === 'off') RANK.consent = false;
+      if (RANK.consent && G.screen === 'ending' && RANK.run && RANK.run.status === 'idle') rankSubmit();
     }).catch(() => {});
   } catch (e) {}
 }
 function saveRankConsent(on) {
+  const version = ++consentVersion;
   RANK.consent = !!on;
-  try { localStorage.setItem(RANK_LS_KEY, on ? '1' : '0'); } catch (e) {}
+  RANK.syncErr = '';
   if (!RANK.avail) return;
-  try { if (window.toy.setCloudStorage) { const p = window.toy.setCloudStorage({ [RANK_CONSENT_KEY]: on ? 'on' : 'off' }); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
-  try { if (!on && window.toy.clearScore) { const p = window.toy.clearScore({ boards: [RANK_BOARD] }); if (p && p.catch) p.catch(() => {}); RANK.my = null; RANK.list = null; } } catch (e) {}
+  rankWrites = rankWrites.then(() => {
+    const p=window.toy.setCloudStorage({ [RANK_CONSENT_KEY]: on ? 'on' : 'off' });
+    if (!p || !p.then) throw Error('no response');
+    return p;
+  })
+    .catch(() => { if (version === consentVersion) RANK.syncErr = '上榜设置未同步，当前选择仅本次有效'; });
+}
+async function leaveRanking() {
+  if (RANK.clearing) return;
+  if (!(RANK.confirmUntil > G.t)) { RANK.confirmUntil=G.t+4; Snd.tick(); return; }
+  RANK.confirmUntil=0; RANK.clearing=true;
+  saveRankConsent(false);
+  try {
+    await pendingScore;
+    const result=window.toy.clearScore({boards:[RANK_BOARD]});
+    if (!result || !result.then) throw Error('no response');
+    await result;
+    RANK.clearFailed=false; RANK.my=null; RANK.list=null;
+    rankLoadList();
+  } catch(e) { RANK.clearFailed=true; }
+  finally { RANK.clearing=false; }
 }
 
 // —— 提交本局成绩（结局时调用；每局最多一次，失败不自动重试） ——
@@ -6005,40 +6245,41 @@ function rankPrepareRun() {
 }
 function rankSubmit() {
   const r = RANK.run;
-  if (!r || !RANK.avail || r.status === 'sending' || r.status === 'done') return;
+  if (!r || !RANK.avail || RANK.consent !== true || r.status === 'sending' || r.status === 'done') return;
   if (!(Number.isInteger(r.score) && r.score >= 0 && r.score <= 16777215)) { r.status = 'err'; r.msg = '成绩异常，本局未提交'; return; }
   r.status = 'sending'; r.msg = '';
   let p;
   try { p = window.toy.submitScore({ board: RANK_BOARD, score: r.score, scoreNote: r.note }); } catch (e) { r.status = 'err'; r.msg = rankErrText(e); return; }
   if (!p || !p.then) { r.status = 'err'; r.msg = '上榜失败（无响应）'; return; }
-  p.then(() => { r.status = 'done'; rankLoadMy(); })
+  pendingScore=p.then(() => { r.status = 'done'; if (RANK.consent && r===RANK.run) rankLoadMy(); })
    .catch(e => { r.status = 'err'; r.msg = rankErrText(e); });
 }
 // —— 读榜（标题页「排行榜」面板用） ——
 function rankLoadList() {
   if (!RANK.avail) return;
-  const period = RANK.period;
+  const period = RANK.period, version=++listVersion;
+  myVersion++;
   RANK.listLoading = true; RANK.listErr = ''; RANK.my = null; RANK.myErr = '';
   let p;
   try { p = window.toy.getRankList({ board: RANK_BOARD, period: period, limit: 50, withScoreNote: true }); } catch (e) { RANK.listLoading = false; RANK.listErr = rankErrText(e); return; }
   if (!p || !p.then) { RANK.listLoading = false; RANK.listErr = '榜单读取失败（无响应）'; return; }
   p.then(list => {
-    if (RANK.period !== period) return;
+    if (version!==listVersion) return;
     RANK.listLoading = false;
     RANK.list = Array.isArray(list) ? list.filter(x => x && isFinite(x.score)).slice(0, 50) : [];
     rankLoadMy();
-  }).catch(e => { if (RANK.period !== period) return; RANK.listLoading = false; RANK.listErr = rankErrText(e); });
+  }).catch(e => { if (version!==listVersion) return; RANK.listLoading = false; RANK.listErr = rankErrText(e); });
 }
 function rankLoadMy() {
   if (!RANK.avail || !window.toy.getMyRank) return;
-  const period = RANK.period;
+  const period = RANK.period, version=++myVersion;
   let p; try { p = window.toy.getMyRank({ board: RANK_BOARD, period: period }); } catch (e) { RANK.my = null; return; }
   if (!p || !p.then) return;
   p.then(res => {
-    if (RANK.period !== period) return;
+    if (version!==myVersion) return;
     RANK.my = (res && res.ranked !== false && res.rank > 0) ? res : null;
     RANK.myErr = '';
-  }).catch(e => { if (RANK.period !== period) return; RANK.my = null; RANK.myErr = rankErrText(e); });
+  }).catch(e => { if (version!==myVersion) return; RANK.my = null; RANK.myErr = rankErrText(e); });
 }
 
 function drawRank(c) {
@@ -6093,18 +6334,21 @@ function drawRank(c) {
   if (RANK.myErr) myTxt = '我的排名：' + RANK.myErr;
   else if (RANK.my) myTxt = '我的排名：第 ' + RANK.my.rank + ' 名 · ' + rankScoreText(RANK.my.score);
   else myTxt = RANK.listLoading ? '我的排名：查询中…' : '我的排名：本榜暂无记录（登录 B 站账号并上榜后显示）';
-  txt(c, myTxt, lx + 14, myY + 22, 12.5, RANK.my ? '#ffe2a0' : '#8fa3cf', 'left', '700');
+  const warning=RANK.clearFailed?'清空成绩失败，请重试':RANK.syncErr;
+  txt(c, warning || myTxt, lx + 14, myY + 22, 12.5, warning?'#ff9683':RANK.my ? '#ffe2a0' : '#8fa3cf', 'left', '700');
   // 底部按钮：刷新 / 加入或退出 / 合上
   const by2 = y + h - 84, bw2 = 168, bh2 = 40, gap = 12, bx0 = W / 2 - (3 * bw2 + 2 * gap) / 2;
   drawBtn(c, bx0, by2, bw2, bh2, '刷新榜单', 'ghost', () => { rankLoadList(); Snd.click(); }, null, true);
-  if (RANK.consent === true) drawBtn(c, bx0 + bw2 + gap, by2, bw2, bh2, '退出并清空成绩', 'ghost', () => { saveRankConsent(false); Snd.tick(); }, null, true);
+  if (RANK.consent === true || RANK.clearFailed || RANK.clearing) drawBtn(c, bx0 + bw2 + gap, by2, bw2, bh2, RANK.clearing?'清空中…':RANK.confirmUntil>G.t?'确认清空？':RANK.clearFailed?'重试清空':'退出并清空成绩', 'ghost', leaveRanking, null, true);
   else drawBtn(c, bx0 + bw2 + gap, by2, bw2, bh2, '加入排行榜', 'gold', () => { saveRankConsent(true); rankLoadMy(); Snd.click(); }, null, true);
   drawBtn(c, bx0 + 2 * (bw2 + gap), by2, bw2, bh2, '合上榜单', 'primary', () => { RANK.open = false; Snd.click(); }, null, true);
-  txt(c, '成绩公开显示 B 站昵称和头像 · 每人只保留最高分 · 同分先到先得', W / 2, y + h - 22, 10.5, '#7f8cb3', 'center', '500');
+  txt(c, '加入后每局自动提交，公开 B 站昵称和头像 · 每人保留最高分', W / 2, y + h - 22, 12, '#a7b9de', 'center', '500');
 }
 function initRank() {
+  if (previewOnly || RANK.avail) return;
   RANK.avail = inToyHost();
   if (!RANK.avail) return;
+  if (G.screen==='ending' && !RANK.run) rankPrepareRun();
   loadRankConsent();
   try {
     if (window.toy.isSupport) window.toy.isSupport('submitScore').then(ok => { if (!ok) RANK.avail = false; }).catch(() => {});
@@ -6300,24 +6544,48 @@ function drawCameoBook(c) {
   drawBtn(c, W / 2 - 92, y + h - 52, 184, 40, '合上相册', 'primary', () => { G.cameoOpen = false; Snd.click(); }, null, true);
 }
 function drawPause(c) {
-  c.fillStyle = 'rgba(4,8,18,0.66)'; c.fillRect(0, 0, W, H);
-  txt(c, '暂 停', W / 2, 360, 44, '#ffffff', 'center', '900');
-  txt(c, '亲爱的伙伴，休息时间不计入工时。', W / 2, 396, 13, '#8fa0cc', 'center', '500');
-  drawBtn(c, W / 2 - 96, 440, 192, 54, '继续上班', 'primary', () => togglePause());
-  txt(c, TOUCH ? '点按钮或点空白处继续' : '按 P / 空格 继续', W / 2, 520, 12, '#7f8cb3', 'center', '500');
+  c.fillStyle='#03091bcf'; c.fillRect(0,0,W,H);
+  rr(c,32,38,636,780,22); c.fillStyle='#101c39'; c.fill();
+  txt(c,'休息一下',64,94,32,'#fff4cf','left','900');
+  txt(c,'已暂停  /  订单和工时都停在这一秒',638,91,16,'#80e4ff','right','700');
+  const job=G.contract, help=job && job.route==='neighbors';
+  const due=billTotal({lines:buildBill(),volPay:true});
+  txt(c,'现金 '+fmtY(G.money)+'     本月账单预估 '+fmtY(due)+'     目标 '+G.shiftStats.delivered+'/'+G.shiftStats.goalAt,64,137,17,'#ffda82','left','700');
+  const assignment=job?(help?'互助站 '+job.box.no+' · '+job.note[0]:'训练机器人 · 亲送 '+job.count+'/'+job.need+' 单')+(job.done?'  ✓ 已完成':''):'';
+  txt(c,assignment,64,174,18,'#84ffd8','left','700');
+  txt(c,'签名 '+G.stamps+'   /   示范 '+G.samples,636,174,16,'#adbedc','right','600');
+  const list=G.orders.slice().sort((a,b)=>a.tLeft-b.tLeft);
+  rr(c,58,194,584,362,14); c.fillStyle='#091229'; c.fill();
+  txt(c,'待送清单   /   按剩余时间排序',78,225,16,'#aec4ed','left','700');
+  if (!list.length) txt(c,'两手空空。回大堂，车边长按接单。',350,384,21,'#a6b9e1','center','700');
+  list.forEach((o,i)=>{
+    const y=256+i*26, color=o.vip?'#ffe379':o.kind==='food'?'#ffb878':'#7cdcff';
+    txt(c,(o.vip?'VIP ':'')+(o.kind==='food'?'外卖':'快递')+'  '+(o.unitNo||o.floor+'F'),78,y,16,color,'left','800');
+    txt(c,o.kind==='food'?orderDesc(o).replace(/^0F找人/,'大堂找人').replace('按F拨',TOUCH?'点电话':'按F拨'):(o.heavy?'重件 · 爬楼双耗':'送到门口'),250,y,16,'#f1f5ff','left','700');
+    txt(c,fmtY(o.pay),518,y,16,'#ffdf87','right','700');
+    txt(c,Math.ceil(o.tLeft)+' 秒',620,y,16,o.tLeft<12?'#ff8579':'#fff','right','800');
+  });
+  const key=TOUCH?'行动':'空格';
+  txt(c,'车边长按'+key+'接满  ·  电梯口按'+key+'进出  ·  上下选层或爬楼',350,592,17,'#f2f6ff','center','700');
+  txt(c,'蓝门快递，橙门外卖，绿信封捎件。走到门口按'+key+'。',350,623,17,'#bfcee8','center','600');
+  txt(c,TOUCH?'跑步撞机器人会赔钱。体力见底前，点药剂或回大堂坐长椅。':'Shift 跑步    F 电话    E 药剂    M 静音    P / 空格 继续',350,654,16,'#a5bde3','center','600');
+  drawBtn(c,62,701,142,65,G.quitArm>0?'确认辞职？':'辞职','ghost',()=>{if (G.quitArm>0) endGame('quit'); else {G.quitArm=3; Snd.tick();}});
+  drawBtn(c,218,701,152,65,G.muted?'声音：关':'声音：开','ghost',toggleMute);
+  drawBtn(c,384,701,254,65,'继续上班','gold',togglePause);
 }
 
 /* ============================ 渲染入口 ============================ */
 function render() {
-  syncCanvasMode();                        // v0.23：手机竖屏上班时切到「放大镜头」画布（其余界面保持原样）
   padRefresh();                            // v0.23：触控按键只在上工时显示 + 亮/灰状态 + 行动键文字
+  syncCanvasMode();
   G.buttons.length = 0;
   if (VIEW.mob) { renderMob(); return; }
   ctx.setTransform(P, 0, 0, P, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (G.screen === 'title') { drawScene(ctx, G.t); drawTitle(ctx); if (G.metaOpen) drawMeta(ctx); else if (G.dirOpen) drawDir(ctx); else if (G.achOpen) drawAch(ctx); else if (G.cameoOpen) drawCameoBook(ctx); else if (RANK.open) drawRank(ctx); return; }
+  if (G.screen === 'title') { drawTitle(ctx); if (G.metaOpen) drawMeta(ctx); else if (G.dirOpen) drawDir(ctx); else if (G.achOpen) drawAch(ctx); else if (G.cameoOpen) drawCameoBook(ctx); else if (RANK.open) drawRank(ctx); return; }
   drawScene(ctx, G.t);
-  if (G.screen === 'play' || G.paused || G.screen === 'intro' || G.screen === 'shiftEnd') drawHUD(ctx);
+  if (G.screen === 'play' || G.screen === 'shiftEnd') drawHUD(ctx);
+  if (G.paused || G.screen !== 'play') G.buttons.length = 0;
   if (G.paused) { drawPause(ctx); return; }
   if (G.screen === 'intro') drawIntro(ctx);
   else if (G.screen === 'shiftEnd') drawShiftEnd(ctx);
@@ -6352,9 +6620,9 @@ function drawCarOffscreenHint(c, t) {
   const items = [];
   if (G.truck.state === 'here' && VIEW.camX > 132) items.push({ name: '快递车', sec: G.truck.leaveT, col: '#7fd4ff', empty: G.truck.stock <= 0 });
   if (G.month >= CONFIG.food.fromMonth && G.cart.state === 'here' && VIEW.camX > 178) items.push({ name: '外卖车', sec: G.cart.leaveT, col: '#ffc46b', empty: G.cart.stock <= 0 });
-  let y = HUD_H + 20;
+  let y = HUD_H + 10;
   for (const it of items) {
-    const w = 150, h = 44, x = 6;
+    const w = 150, h = 44, x = W-w-6;
     const pulse = 0.5 + 0.5 * Math.sin(t * 5);
     rr(c, x, y, w, h, 12); c.fillStyle = 'rgba(8,14,32,0.9)'; c.fill();
     c.strokeStyle = it.col; c.lineWidth = 1.3 + 0.6 * pulse; c.stroke();
@@ -6402,27 +6670,40 @@ function onTap(x, y) {
   for (let i = G.buttons.length - 1; i >= 0; i--) {
     const b = G.buttons[i];
     if (G.screen === 'title' && (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen || RANK.open) && !b.meta) continue;     // 手册/通讯录/业绩/相册打开时，标题界面其它按钮不响应
-    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.fn(); return; }
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      const screen=G.screen;
+      b.fn();
+      if (G.screen!==screen) G.buttons.length=0;
+      return;
+    }
   }
   if (G.screen === 'title' && (G.metaOpen || G.dirOpen || G.achOpen || G.cameoOpen || RANK.open)) { G.metaOpen = false; G.dirOpen = false; G.achOpen = false; G.cameoOpen = false; RANK.open = false; Snd.click(); return; }
-  if (G.paused) { G.paused = false; return; }
-  if (G.screen === 'title') { beginRun(); return; }
+  if (G.paused) return;
 }
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); Snd.init();
+  // 嵌入网页时取消鼠标默认行为会阻止焦点从宿主页转入游戏。
+  if (e.pointerType === 'mouse') {
+    if (e.button !== 0) return;
+    cv.focus({preventScroll:true});
+  } else e.preventDefault();
+  Snd.init();
   const r = cv.getBoundingClientRect();
   onTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * (VIEW.mob ? VIEW.Hs : H));   // v0.23：镜头版逻辑高度是 VIEW.Hs
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { try { Music.update(); } catch (e) {} });   // 切后台停、回来接着放
+if (typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G.screen==='play' && !G.paused) togglePause();
+  Music.update();
+});
 
 window.addEventListener('keydown', e => {
   Snd.init();
-  if (e.code === 'KeyM') { toggleMute(); return; }
-  if (e.code === 'KeyP') { togglePause(); return; }
+  if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+  if (e.code === 'KeyP' || (G.paused && e.code === 'Space')) { e.preventDefault(); if (!e.repeat) togglePause(); return; }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 
   if (G.screen === 'intro') {
+    if (e.code === 'KeyQ' && !e.repeat) { G.route=G.route==='neighbors'?'platform':'neighbors'; Snd.tick(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') { cycleMeal(-1); return; }
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { cycleMeal(1); return; }
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { const gi = Number(e.code.slice(-1)) - 1; if (gi < CONFIG.goals.length && G.goalIdx !== gi) { G.goalIdx = gi; Snd.tick(); } return; }
@@ -6476,7 +6757,6 @@ function padPress(pid, btn) {
   if (!k) return;
   if (TPad.ptr[pid] === k) return;
   if (TPad.ptr[pid]) padRelease(pid);
-  if (k !== 'run' && k !== 'act' && TPad.ptr[pid] == null) { /* miss */ }
   // 同一按键已经被别的指头按着：只登记，不重复触发
   let already = false;
   for (const q in TPad.ptr) if (TPad.ptr[q] === k) already = true;
@@ -6502,6 +6782,10 @@ function actLabel() {
   const h = G.hint || '';
   if (!h || h === HINT_CALL) return '';
   if (hintIsPickup(h)) return '接单';
+  if (h === '把外卖交给本人') return '面交';
+  if (h.startsWith('捎件')) return '捎件';
+  if (h.startsWith('打包代购')) return '打包';
+  if (h.indexOf('代购煎饼') >= 0) return '送餐';
   if (h.indexOf('送达') === 0) return '敲门';
   if (h.indexOf('进入电梯') === 0) return '进梯';
   if (h === '电梯满了') return '';
@@ -6513,7 +6797,6 @@ function actLabel() {
   if (h.indexOf('打个招呼') >= 0) return '招呼';
   if (h.indexOf('打开宝箱') === 0) return '开箱';
   if (h.indexOf('投柜') === 0) return '投柜';
-  if (h.indexOf('代购煎饼') >= 0) return '送餐';
   return '';
 }
 function padRefresh() {
@@ -6604,10 +6887,11 @@ function syncCanvasMode() {
   const stageEl = document.getElementById('stage');
   const mob = mobView();
   if (mob) {
+    if (VIEW.mob && _mobKey) return;
     const r = stageEl.getBoundingClientRect();
     let pt = 0; try { pt = parseFloat(window.getComputedStyle(stageEl).paddingTop) || 0; } catch (e) {}
     const w = Math.max(50, Math.floor(r.width)), h = Math.max(50, Math.floor(r.height - pt));
-    VIEW.mob = true; VIEW.Hs = Math.max(H, 700 * h / w);
+    VIEW.mob = true; VIEW.Hs = W * h / w;
     const key = 'm' + w + 'x' + h + 'p' + P;
     if (_mobKey !== key) {
       _mobKey = key;
@@ -6628,10 +6912,9 @@ function setupCanvas() {
   syncCanvasMode();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   buildBackground();
-  // 标题画面里让角色站在门口
-  G.player.x = 112; G.player.y = GROUND_Y; G.player.floor = 0;
 }
 window.addEventListener('resize', resize);
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(document.getElementById('stage'));
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 if (typeof window !== 'undefined' && window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener('resize', resize);   // 手机地址栏收起/弹出也重算一次
 if (!TOUCH) {
@@ -6639,162 +6922,11 @@ if (!TOUCH) {
 }
 if (TOUCH) document.body.classList.add('touch');
 
-/* ============================ 调试 / 截图用 DEMO ============================ */
-function applyDemo() {
-  const d = Q.get('demo'); if (!d) return;
-  if (d === 'title') return;
-  const no = loadPartner(); savePartner(no + 1);
-  G = freshState(no);
-  startShift();
-  G.toasts = [];
-  G.shiftT = 79; G.money = 2380; G.stamina = 64;
-  if (d === 'play') {
-    G.month = 5;
-    G.orders = [
-      { id: 1, kind: 'express', floor: 8, deliverFloor: 8, heavy: false, pay: 128, tLeft: 41, mode: '', cust: null },
-      { id: 2, kind: 'express', floor: 10, deliverFloor: 10, heavy: true, pay: 214, tLeft: 52, mode: '', cust: null },
-      { id: 3, kind: 'food', floor: 8, deliverFloor: 8, heavy: false, pay: 86, tLeft: 28, mode: 'drop', cust: null },
-      { id: 4, kind: 'food', floor: 12, deliverFloor: 5, heavy: false, pay: 74, tLeft: 55, mode: 'hand', cust: { floor: 5, x: 452, dir: 1, seed: 21, pauseT: 0, face: 1 } },
-    ];
-    G.player.floor = 8; G.player.x = 384; G.player.y = floorY(8); G.player.state = 'walk'; G.player.facing = 1;
-    const e = G.elev;
-    e.floor = 8; e.y = floorY(8); e.state = 'open'; e.openT = 2; e.doorK = 1; e.pty = null;
-    e.npcs = [{ kind: 'res', dest: 11, trait: 'normal', seed: 1 }, { kind: 'res', dest: 3, trait: 'impatient', seed: 4 }];
-    e.calls = [{ floor: 0, dest: 11, trait: 'normal', seed: 2 }, { floor: 2, dest: 0, trait: 'kid', seed: 5 }];
-    e.walkers = [{ floor: 0, x: 196, dir: -1, seed: 12, t: 0.6 }];
-    G.rivals = makeRivals();
-    G.rivals.forEach((r, i) => { r.state = i === 0 ? 'grab' : 'toShaft'; r.x = i === 0 ? r.spotX : 200 + i * 30; r.floor = 0; r.stops = [9, 6]; r.dest = 9; r.timer = 0.6; });
-    const rb = G.rivals.find(r => r.kind === 'robot');
-    if (rb) { rb.state = 'climb'; rb.floor = 6; rb.climb = { from: 6, to: 7, t: 0.5, dur: 1.5 }; rb.x = lerp(landing(6), landing(7), 0.35); rb.y = lerp(floorY(6), floorY(7), 0.35); rb.stops = [9, 6]; rb.dest = 9; rb.dmg = 1; rb.stun = 0; }
-    G.truck.stock = 13; G.cart.stock = 6; G.monthIncome = 1260;
-    toast('亲爱的伙伴：新订单已装车，共 4 单，超时扣款，祝您配送愉快。');
-    G.bubble = { text: '亲爱的伙伴，请轻拿轻放。', t: 0.5 };
-    G.monthIncome = 380;
-  } else if (d === 'elev' || d === 'chaos') {
-    G.month = 5;
-    G.orders = [
-      { id: 1, kind: 'express', floor: 9, deliverFloor: 9, heavy: false, pay: 131, tLeft: 37, mode: '', cust: null },
-      { id: 2, kind: 'express', floor: 11, deliverFloor: 11, heavy: true, pay: 205, tLeft: 44, mode: '', cust: null },
-      { id: 3, kind: 'food', floor: 12, deliverFloor: 12, heavy: false, pay: 84, tLeft: 51, mode: 'hand', cust: { floor: 12, x: 520, dir: -1, seed: 7, pauseT: 0, face: 1 } },
-    ];
-    G.player.state = 'elev'; G.player.floor = 6; G.player.x = CX; G.player.y = floorY(6);
-    const e = G.elev;
-    e.floor = 6; e.y = floorY(6); e.state = 'moving'; e.dir = 1; e.target = 12; e.pty = 12; e.moveT = 0.45;
-    e.yFrom = floorY(6); e.yTo = floorY(7);
-    e.npcs = [{ kind: 'res', dest: 12, trait: 'kid', seed: 3 }, { kind: 'rival', dest: 9, rider: 0, rkind: 'express', seed: 1 }];
-    e.kidLit = [2, 4, 5, 7, 8, 10, 11];
-    e.calls = [{ floor: 0, dest: 8, trait: 'impatient', seed: 2 }, { floor: 9, dest: 0, trait: 'normal', seed: 4 }, { floor: 4, dest: 10, trait: 'kind', seed: 1 }];
-    G.rivals = [{ id: 0, kind: 'express', idx: 0, state: 'inElev', timer: 0, x: 0, y: 0, floor: 6, facing: 1, cyc: 0, stops: [9, 6], dest: 9, spotX: 50 }];
-    G.monthIncome = 640; G.stats.floors = 0;
-  } else if (d === 'robot') {
-    G.month = 5; G.shiftT = 96; G.money = 1460; G.stamina = 78; G.monthIncome = 1260;
-    G.orders = [
-      { id: 1, kind: 'express', floor: 9, deliverFloor: 9, heavy: false, pay: 127, tLeft: 44, mode: '', cust: null },
-      { id: 2, kind: 'food', floor: 11, deliverFloor: 11, heavy: false, pay: 84, tLeft: 31, mode: 'drop', cust: null },
-    ];
-    G.player.state = 'walk'; G.player.floor = 0; G.player.x = 144; G.player.y = GROUND_Y; G.player.facing = -1;
-    G.review = { good: true, text: '「送得真快，五星好评！」', amt: 18, floor: 0, t: 0.6, life: 2.6 };
-    G.rivals = [makeRival('robot', 0, 0), makeRival('express', 0, 0), makeRival('food', 0, 0), makeRival('express', 1, 0), makeRival('food', 1, 0)];
-    const rb = G.rivals[0]; rb.state = 'grab'; rb.floor = 0; rb.x = 88; rb.y = GROUND_Y; rb.timer = 0.5; rb.stops = [7, 4, 10]; rb.dest = 7; rb.dmg = 1;
-    const r1 = G.rivals[1]; r1.state = 'climb'; r1.floor = 3; r1.climb = { from: 3, to: 4, t: 0.9, dur: 2.2 }; r1.x = lerp(landing(3), landing(4), 0.45); r1.y = lerp(floorY(3), floorY(4), 0.45); r1.stops = [8, 5]; r1.dest = 8;
-    const r2 = G.rivals[2]; r2.state = 'climb'; r2.floor = 2; r2.climb = { from: 2, to: 3, t: 1.5, dur: 2.0 }; r2.x = lerp(landing(2), landing(3), 0.8); r2.y = lerp(floorY(2), floorY(3), 0.8); r2.stops = [6]; r2.dest = 6;
-    const r3 = G.rivals[3]; r3.state = 'toStairs'; r3.floor = 3; r3.x = 600; r3.y = floorY(3); r3.stops = [9]; r3.dest = 9;
-    const r4 = G.rivals[4]; r4.state = 'waitCall'; r4.floor = 5; r4.x = 296; r4.y = floorY(5); r4.stops = [11]; r4.dest = 11; r4.waitT = 2;
-    const e = G.elev; e.floor = 4; e.y = floorY(4); e.state = 'moving'; e.dir = 1; e.target = 11; e.pty = 11; e.moveT = 0.4; e.yFrom = floorY(4); e.yTo = floorY(5);
-    e.npcs = [{ kind: 'rival', dest: 9, rider: 99, rkind: 'robot', seed: 1 }];
-    e.kidLit = [6, 8, 10];
-    G.truck.stock = 9; G.cart.stock = 4; G.npcT = 1.4;
-  } else if (d === 'alarm') {
-    G.month = 5; G.shiftT = 70; G.money = 1180; G.stamina = 88; G.monthIncome = 1420;
-    G.orders = [
-      { id: 1, kind: 'express', floor: 9, deliverFloor: 9, heavy: false, pay: 131, tLeft: 38, mode: '', cust: null },
-      { id: 2, kind: 'food', floor: 7, deliverFloor: 7, heavy: false, pay: 82, tLeft: 22, mode: 'drop', cust: null },
-    ];
-    G.player.state = 'walk'; G.player.floor = 3; G.player.x = 520; G.player.y = floorY(3); G.player.facing = -1;
-    G.rivals = [makeRival('robot', 0, 0)];
-    const rb = G.rivals[0]; rb.state = 'climb'; rb.floor = 4; rb.climb = { from: 5, to: 4, t: 0.55, dur: 1.3 };
-    rb.x = lerp(landing(5), landing(4), 0.42); rb.y = lerp(floorY(5), floorY(4), 0.42); rb.stops = [4, 0]; rb.dest = 4; rb.dmg = 0; rb.stun = 0;
-    G.review = { good: false, text: '「外卖被猫叼走了，平台不管吗？差评。」', amt: 41, floor: 3, t: 0.5, life: 2.9, reason: '外卖被猫叼走' };
-    G.cat = { floor: 3, x: 430, t: 0.35, dir: -1, state: 'flee', has: true, seed: 1 };
-    G.shiftStats = { delivered: 3, income: 372, overtime: 0, abandoned: 0, good: 1, bad: 1, tips: 16, robotFee: 0 };
-    G.truck.stock = 8; G.cart.stock = 3; G.npcT = 1.2;
-  } else if (d === 'cust') {
-    G.month = 4; G.shiftT = 84; G.money = 1620; G.stamina = 76; G.monthIncome = 1105;
-    G.orders = [
-      { id: 1, kind: 'express', floor: 9, deliverFloor: 9, heavy: false, pay: 126, tLeft: 44, mode: '', cust: null },
-      { id: 2, kind: 'express', floor: 11, deliverFloor: 11, heavy: true, pay: 207, tLeft: 52, mode: '', cust: null },
-      { id: 3, kind: 'express', floor: 6, deliverFloor: 6, heavy: false, pay: 118, tLeft: 57, mode: '', cust: null },
-      { id: 4, kind: 'express', floor: 4, deliverFloor: 4, heavy: false, pay: 131, tLeft: 49, mode: '', cust: null },
-      { id: 5, kind: 'food', floor: 7, deliverFloor: 7, heavy: false, pay: 86, tLeft: 33, mode: 'drop', cust: null },
-      { id: 6, kind: 'food', floor: 10, deliverFloor: 7, heavy: false, pay: 78, tLeft: 26, mode: 'hand', cust: { floor: 7, x: 470, dir: 1, seed: 33, pauseT: 0, face: 1 } },
-      { id: 7, kind: 'food', floor: 12, deliverFloor: 12, heavy: false, pay: 92, tLeft: 41, mode: 'drop', cust: null },
-      { id: 8, kind: 'food', floor: 5, deliverFloor: 5, heavy: false, pay: 84, tLeft: 47, mode: 'hand', cust: { floor: 5, x: 540, dir: -1, seed: 52, pauseT: 0, face: 1 } },
-    ];
-    G.player.state = 'walk'; G.player.floor = 7; G.player.x = 412; G.player.y = floorY(7); G.player.facing = 1;
-    const e = G.elev; e.floor = 3; e.y = floorY(3); e.state = 'moving'; e.dir = 1; e.target = 11; e.moveT = 0.4; e.yFrom = floorY(3); e.yTo = floorY(4);
-    e.npcs = [{ kind: 'res', dest: 9, trait: 'normal', seed: 2 }];
-    e.calls = [{ floor: 0, dest: 8, trait: 'kind', seed: 1 }, { floor: 4, dest: 0, trait: 'normal', seed: 4 }];
-    G.truck.stock = 7; G.cart.stock = 3; G.npcT = 1.6;
-  } else if (d === 'bill') {
-    G.month = 4; G.shift = 2; G.monthIncome = 4200; G.monthElevRides = 23; G.monthClimbed = 61; G.money = 1850; G.stamina = 72;
-    G.monthMealCost = 132; G.monthMealCounts = [2, 4, 4];
-    G.stats = { days: 90, delivered: 98, floors: 267, income: 18500, deducted: 12850 };
-    makeBill(); G.screen = 'bill'; G.bill.printed = G.bill.lines.length; G.bill.printT = 1;
-  } else if (d === 'rush') {
-    G.month = 5; G.shift = 1; G.shiftT = 100; G.stamina = 80; G.money = 1980;
-    G.orders = [
-      { id: 1, kind: 'express', floor: 9, deliverFloor: 9, heavy: false, pay: 112, tLeft: 44, mode: '', cust: null },
-      { id: 2, kind: 'express', floor: 11, deliverFloor: 11, heavy: true, pay: 228, tLeft: 51, mode: '', cust: null },
-      { id: 3, kind: 'food', floor: 4, deliverFloor: 4, heavy: false, pay: 88, tLeft: 57, mode: 'drop', cust: null },
-    ];
-    G.player.state = 'elev'; G.player.floor = 3; G.player.x = CX; G.player.y = floorY(3);
-    const e = G.elev; e.floor = 3; e.y = floorY(3); e.state = 'moving'; e.dir = 1; e.target = 11; e.pty = 11; e.moveT = 0.4; e.yFrom = floorY(3); e.yTo = floorY(4);
-    e.npcs = [{ kind: 'res', dest: 7, trait: 'normal', seed: 1 }, { kind: 'rival', dest: 9, rider: 0, rkind: 'food', seed: 2 }];
-    e.calls = [{ floor: 0, dest: 10, trait: 'normal', seed: 1 }, { floor: 5, dest: 0, trait: 'normal', seed: 2 }, { floor: 12, dest: 0, trait: 'kid', seed: 3 }];
-    G.rivals = [
-      { id: 0, kind: 'food', idx: 0, state: 'inElev', timer: 0, x: 0, y: 0, floor: 3, facing: 1, cyc: 0, stops: [9, 4], dest: 9, spotX: 128 },
-      { id: 1, kind: 'express', idx: 0, state: 'grab', timer: 0.5, x: 50, y: GROUND_Y, floor: 0, facing: 1, cyc: 0, stops: [], dest: 0, spotX: 50 },
-    ];
-    G.truck.stock = 11; G.cart.stock = 5;
-    G.npcT = 1.2; G.monthIncome = 980;
-  } else if (d === 'billprint') {
-    G.month = 2; G.shift = 2; G.monthIncome = 4100; G.monthElevRides = 13; G.monthClimbed = 14; G.money = 3100; G.stamina = 72;
-    G.monthMealCost = 33; G.monthMealCounts = [0, 2, 1];
-    makeBill(); G.screen = 'bill'; G.bill.printed = 3; G.bill.printT = 0.2;
-  } else if (d === 'cert') {
-    G.month = 7; G.money = 3600; G.stamina = 80; G.stats = { days: 180, delivered: 161, floors: 402, income: 37100, deducted: 23500 };
-    showCert();
-  } else if (d === 'ending') {
-    G.month = (Q.get('type') === 'replaced') ? 13 : 5; G.shift = 1; G.shiftT = 64; G.money = 430; G.stamina = 0;
-    G.stats = { days: 75, delivered: 86, floors: 231, income: 19600, deducted: 17300 };
-    endGame(Q.get('type') || 'offline');
-  } else if (d === 'intro') {
-    G.month = 1; G.shift = 1; G.introTip = '先去小区门口找快递车接单，再选电梯或楼梯上楼，走到对应楼层门口送达。'; G.screen = 'intro'; G.shiftT = 120; G.money = 300;
-  } else if (d === 'shiftEnd') {
-    G.shiftStats = { delivered: 6, income: 820, overtime: 1, abandoned: 1 }; G.screen = 'shiftEnd';
-  } else if (d === 'climb') {
-    G.orders = [{ id: 1, kind: 'express', floor: 7, deliverFloor: 7, heavy: true, pay: 210, tLeft: 39, mode: '', cust: null }];
-    G.stamina = 58;
-    G.player.floor = 4; G.player.state = 'climb'; G.player.facing = 1;
-    G.player.climb = { from: 4, to: 5, t: 1.2, dur: 2.5, steps: 10, stepT: 0.2 };
-    G.player.x = lerp(landing(4), landing(5), 0.48); G.player.y = lerp(floorY(4), floorY(5), 0.48);
-    const e = G.elev; e.floor = 3; e.y = floorY(3); e.state = 'idle'; e.calls = [{ floor: 7, dest: 1, trait: 'normal', seed: 3 }];
-  }
-  // v0.24：测试订单也补齐门牌号 / 门坐标，截图与真实订单一致（卡片写 803 而不是 8F）
-  G.orders.forEach((o, i) => {
-    if (o.unitNo != null) return;
-    const f = Math.max(1, Math.min(CONFIG.floors, o.deliverFloor != null ? o.deliverFloor : o.floor));
-    const u = unitAt(f, i % CONFIG.units.perFloor);
-    o.unit = u.idx; o.unitNo = u.no; o.doorX = u.x; o.arch = u.arch.key;
-  });
-  // 调试 / 截图附加开关
-  if (Q.get('pancake') === '1') G.pancakeOn = true;
-  if (Q.get('buff') === '1') { G.buffs.elevFastT = 20; G.buffs.catSafeT = 30; G.buffs.robotFreezeT = 8; }
-}
-
-initRank();             // v0.25：在 Toy 容器里才启用排行榜
+const sdkEl = document.getElementById('toySDK');
+if (sdkEl && sdkEl.addEventListener) sdkEl.addEventListener('load',initRank);
+initRank();
 setupCanvas();          // 先按旧色块画一版背景（贴图没加载完 / 加载失败也能玩）
-applyDemo();
+
 loadArt(() => buildBackground());   // 贴图到齐后用带贴图的版本重绘静态背景
 
 // v0.17：两首 BGM 的音频数据（海绵音乐生成；file:// 双击打开也能播，所以按接入说明转 base64 内嵌）

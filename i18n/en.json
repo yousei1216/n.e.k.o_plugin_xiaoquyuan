@@ -1,6 +1,6 @@
 {
   "plugin.name": "Xiaoquyuan",
-  "plugin.description": "A single-screen time-management survival game demo: play a human courier climbing stairs, squeezing into elevators, dodging cats and outrunning rivals to survive another month. Features cameo girls from Project Neko and monthly twists for months 7-12.",
+  "plugin.description": "The Last 50 Meters: deliver parcels in two-minute shifts. Train your robot rival for cash or help neighbors to cover rent. Your choices shape the ending. Plays offline.",
   "entries.game_info.name": "Game Version & Info",
   "entries.game_info.description": "Returns the current version and static panel entry for Xiaoquyuan."
 }
